@@ -1,0 +1,205 @@
+/* 選單 */
+"Barvane (%@)" = "Barvane（%@）";
+"Barvane" = "Barvane";
+"Search Hidden Icons" = "搜尋隱藏的圖示";
+"Hide Icons Again" = "重新隱藏圖示";
+"Show All Icons" = "顯示所有圖示";
+"Settings…" = "設定⋯";
+"Uninstall Barvane…" = "解除安裝 Barvane⋯";
+"Quit Barvane" = "結束 Barvane";
+"Uninstall Barvane?" = "要解除安裝 Barvane 嗎？";
+"All icons come back to the menu bar. Barvane and its settings move to the Trash." = "所有圖示都會回到選單列。Barvane 和它的設定會移到垃圾桶。";
+"Move to Trash" = "移到垃圾桶";
+"Cancel" = "取消";
+"Allow" = "允許";
+"Quit" = "結束";
+
+/* 面板 */
+"Settings" = "設定";
+"Search" = "搜尋";
+"Clear (Esc)" = "清除（Esc）";
+"Clear search" = "清除搜尋";
+"No matching icons" = "沒有符合的圖示";
+"%@. Click to open it." = "%@。按一下即可打開。";
+"%@ — not running" = "%@（未執行）";
+"All icons are showing." = "目前顯示所有圖示。";
+"Hide Again" = "重新隱藏";
+"Hide the icons in Barvane again" = "把圖示再收進 Barvane";
+"Looking for icons…" = "正在尋找圖示⋯";
+"None of the hidden apps are running right now." = "隱藏的 App 目前都沒有在執行。";
+"Choose Apps…" = "選擇 App⋯";
+"Choose the apps to hide" = "選擇要隱藏的 App";
+"Move to Applications" = "移到「應用程式」";
+"Move Barvane into the Applications folder and open it again from there" = "把 Barvane 移到「應用程式」檔案夾，再從那裡重新打開";
+"Version %@" = "版本 %@";
+"The menu bar stopped updating." = "選單列停止更新了。";
+"The menu bar stopped updating, so %@ didn’t come back." = "選單列停止更新，所以 %@ 沒有回來。";
+"macOS hasn’t listed %@ yet, so its icon still shows." = "macOS 還沒有列出 %@，所以圖示仍會顯示。";
+"macOS hasn’t listed %@ yet, so their icons still show." = "macOS 還沒有列出 %@，所以這些圖示仍會顯示。";
+"Restart Menu Bar" = "重新啟動選單列";
+"Restarting Menu Bar" = "正在重新啟動選單列";
+"Restarting Menu Bar…" = "正在重新啟動選單列⋯";
+"Restarts macOS’s menu bar. It blinks once." = "重新啟動 macOS 的選單列，會閃一下。";
+"This version of macOS isn’t supported" = "不支援這個 macOS 版本";
+"Barvane can’t read macOS’s menu bar list, so it hides nothing. Some icons it hid may still be off: switch them on in Menu Bar settings." = "Barvane 無法讀取 macOS 的選單列清單，所以不會隱藏任何圖示。先前隱藏的圖示可能仍是關閉的，請到「選單列」設定打開。";
+"Barvane can’t read macOS’s menu bar list. Every icon stays visible until Barvane is updated." = "Barvane 無法讀取 macOS 的選單列清單。在 Barvane 更新之前，所有圖示都會顯示。";
+"Open Menu Bar Settings" = "打開選單列設定";
+
+/* 設定 */
+"Hide new apps" = "自動隱藏新的 App";
+"Hide a newly installed app’s icon the first time it appears" = "新安裝的 App 第一次出現圖示時就隱藏";
+"Keyboard shortcut" = "鍵盤快速鍵";
+"Opens Barvane from any app. Click the box, then press the keys." = "在任何 App 裡打開 Barvane。按一下方框，再按下按鍵。";
+"Record" = "錄製";
+"Press keys…" = "請按下按鍵⋯";
+"Remove shortcut" = "移除快速鍵";
+"%@ is taken by macOS or another app. Choose another shortcut." = "%@ 已被 macOS 或其他 App 使用，請換一組快速鍵。";
+"Keep apps that aren’t running" = "保留未執行的 App";
+"Keep hidden apps that aren’t running in this panel, greyed out; click one to open it" = "把未執行的隱藏 App 以灰色留在面板裡，按一下即可打開";
+"Open at login" = "登入時打開";
+"Start Barvane when you log in, so hidden icons stay hidden after a restart" = "登入時啟動 Barvane，重新開機後圖示仍保持隱藏";
+"Available once Barvane is in the Applications folder" = "把 Barvane 放進「應用程式」檔案夾後才能使用";
+"Allow Barvane in Login Items to finish." = "請在「登入項目」允許 Barvane 以完成設定。";
+"Open Settings…" = "打開設定⋯";
+"Couldn’t change Open at Login: %@" = "無法變更「登入時打開」：%@";
+"Menu Bar" = "選單列";
+"Login Items" = "登入項目";
+"%@ settings" = "%@設定";
+"Open Menu Bar settings. Apps Barvane hides are switched off there while it runs." = "打開「選單列」設定。Barvane 執行時，它隱藏的 App 在那裡會是關閉的。";
+"Open Login Items settings, where macOS lists what starts at login" = "打開「登入項目」設定，查看登入時會啟動的項目";
+
+/* 說明 */
+"Help" = "說明";
+"Keys" = "按鍵";
+"Open Barvane" = "打開 Barvane";
+"Type or ⌘F" = "直接打字或 ⌘F";
+"Move around the panel" = "在面板中移動";
+"Return" = "Return";
+"Open an icon’s menu" = "打開圖示的選單";
+"Esc" = "Esc";
+"Clear search / Close" = "清除搜尋／關閉";
+"Right-click" = "按右鍵";
+"An app icon" = "App 圖示";
+"Same as in the menu bar" = "和在選單列上一樣";
+"The Barvane icon" = "Barvane 圖示";
+"Show All Icons and more" = "顯示所有圖示等選項";
+"Return or Space presses. Tab finishes the name you’re typing, then jumps to the next part." = "Return 或空白鍵等於按一下。Tab 會補完正在輸入的名稱，再跳到下一區。";
+"Set a keyboard shortcut in settings to open Barvane from any app." = "在設定裡錄製快速鍵，就能在任何 App 裡打開 Barvane。";
+
+/* 輔助使用權限 */
+"Allow Barvane to hide icons" = "允許 Barvane 隱藏圖示";
+"Finish setting up Barvane" = "完成 Barvane 的設定";
+"Barvane uses this permission to find menu bar icons and open their menus." = "Barvane 用這項權限尋找選單列圖示，並打開它們的選單。";
+"Barvane has limited access. Clear its list of apps, then set up access again." = "Barvane 的取用權限不完整。請清空它的 App 清單，再重新設定。";
+"Couldn’t open System Settings" = "無法打開「系統設定」";
+"Couldn’t open System Settings. Go to Privacy & Security, then %@." = "無法打開「系統設定」。請前往「隱私權與安全性」，再選「%@」。";
+"Open System Settings from the Apple menu, then go to **Privacy & Security** → **%@**." = "從蘋果選單打開「系統設定」，再前往 **隱私權與安全性** → **%@**。";
+"Device Control and Data Access" = "裝置控制和資料取用";
+"System & App Protection Override" = "System & App Protection Override";
+"Turn on **Barvane** in the list." = "在清單中打開 **Barvane**。";
+"Turn on the switch next to **Barvane**." = "打開 **Barvane** 旁邊的開關。";
+"Click the Add button (**+**)." = "按一下加入按鈕（**+**）。";
+"Click the Add button." = "按一下加入按鈕。";
+"Click **+** in System Settings." = "在「系統設定」中按一下 **+**。";
+"Click the Add button in System Settings." = "在「系統設定」中按一下加入按鈕。";
+"Select **Barvane** under Recently Requested." = "在「Recently Requested」下選擇 **Barvane**。";
+"Choose **Override System Protections**." = "選擇 **Override System Protections**。";
+"Click **OK** in each section, then **Allow**." = "每一區都按 **OK**，再按 **允許**。";
+"Click ⓘ next to **Barvane**." = "按一下 **Barvane** 旁邊的 ⓘ。";
+"Click the Info button next to Barvane." = "按一下 Barvane 旁邊的資訊按鈕。";
+"Select an app in Barvane’s list." = "在 Barvane 的清單中選擇一個 App。";
+"Click **−** to remove it. Repeat for each app." = "按一下 **−** 移除，每個 App 都重複一次。";
+"Click the minus button to remove it. Repeat for each app." = "按一下減號按鈕移除，每個 App 都重複一次。";
+"Click **Done**, then **Set Up Again** below." = "按 **完成**，再按下方的 **重新設定**。";
+"Click **Done**, then return to **Barvane**." = "按 **完成**，再回到 **Barvane**。";
+"Clear the list of apps under Barvane." = "請清空 Barvane 底下的 App 清單。";
+"Step %lld: %@" = "步驟 %1$lld：%2$@";
+"Set Up Again" = "重新設定";
+"Try Again" = "再試一次";
+"Request Access…" = "要求權限⋯";
+"Open System Settings" = "打開系統設定";
+"Open Again" = "再次打開";
+"Waiting for access" = "正在等待權限";
+"Stop setup and close the panel" = "停止設定並關閉面板";
+"Stop waiting and close the panel" = "停止等待並關閉面板";
+"Open System & App Protection Override again" = "再次打開 System & App Protection Override";
+"Your privacy is protected" = "你的隱私受到保護";
+"Barvane doesn’t read your messages, photos, browsing or what you type. The only file it opens is macOS’s menu bar list." = "Barvane 不會讀取你的訊息、照片、瀏覽紀錄或輸入的內容。它只會打開 macOS 的選單列清單這一個檔案。";
+"Barvane can hide icons now" = "Barvane 現在可以隱藏圖示了";
+"Barvane needs Accessibility permission." = "Barvane 需要輔助使用權限。";
+
+/* 清單檔案 */
+"Allow access to the menu bar list" = "允許取用選單列清單";
+"Barvane still can’t open the list" = "Barvane 仍無法打開清單";
+"Barvane lost access to the menu bar list" = "Barvane 失去選單列清單的取用權限";
+"Close the panel" = "關閉面板";
+"macOS hasn’t made its menu bar list yet" = "macOS 還沒有建立選單列清單";
+"Open Menu Bar settings once so macOS creates it, then open this panel again." = "請先打開一次「選單列」設定讓 macOS 建立清單，再重新打開這個面板。";
+
+/* 訊息 */
+"Now hidden: %@." = "已隱藏：%@。";
+"%@ turned on in System Settings, so Barvane shows %@ again." = "你在「系統設定」中打開了 %1$@，所以 Barvane 會重新顯示。";
+"Couldn’t open the menu of %@: not enough room in the menu bar. Hide another app, or show this one and click «." = "無法打開 %@ 的選單：選單列空間不夠。請隱藏其他 App，或顯示這個 App 再按「«」。";
+"Couldn’t open the menu of %@: the menu bar stopped updating." = "無法打開 %@ 的選單：選單列停止更新了。";
+"Couldn’t reach the menu bar icon of %@: a window covers it." = "無法點按 %@ 的選單列圖示：被視窗擋住了。";
+"Couldn’t find the menu bar icon of %@." = "找不到 %@ 的選單列圖示。";
+"%@ isn’t responding." = "%@ 沒有回應。";
+"%@ has no menu bar icon." = "%@ 沒有選單列圖示。";
+"Couldn’t find %@." = "找不到 %@。";
+"Couldn’t open the app: %@" = "無法打開 App：%@";
+"Barvane can’t switch off any more apps, so some icons still show." = "Barvane 無法再關閉更多 App，所以部分圖示仍會顯示。";
+"macOS doesn’t let Barvane switch off %@, so %@." = "macOS 不允許 Barvane 關閉 %1$@，所以%2$@。";
+"its icon still shows" = "圖示仍會顯示";
+"their icons still show" = "這些圖示仍會顯示";
+"Couldn’t change macOS’s menu bar list. Some icons may still show." = "無法變更 macOS 的選單列清單，部分圖示可能仍會顯示。";
+"Some icons stay hidden" = "部分圖示仍是隱藏的";
+"Barvane couldn’t switch them back on. Switch them on in System Settings › Menu Bar, or open Barvane while holding Option." = "Barvane 無法把它們重新打開。請到「系統設定 › 選單列」打開，或按住 Option 鍵再打開 Barvane。";
+"Some menu bar switches couldn’t be restored" = "部分選單列開關無法還原";
+"An icon shown temporarily may still be on. Check System Settings › Menu Bar." = "暫時顯示的圖示可能仍是打開的。請檢查「系統設定 › 選單列」。";
+"Some icons didn’t come back" = "部分圖示沒有回來";
+"The menu bar stopped updating, so %@ stay hidden. Restarting the menu bar brings them back; it blinks once." = "選單列停止更新，所以 %@ 仍是隱藏的。重新啟動選單列就會回來，過程會閃一下。";
+
+/* 安裝與解除安裝 */
+"To hide icons, Barvane must run from the Applications folder." = "Barvane 必須從「應用程式」檔案夾執行才能隱藏圖示。";
+"Another copy of Barvane, in %@, stops this one from hiding icons. Move it to the Trash and open Barvane again." = "「%@」裡有另一份 Barvane，所以這一份無法隱藏圖示。請把那一份移到垃圾桶，再重新打開 Barvane。";
+"macOS doesn’t know this copy of Barvane yet. Quit it and open it again." = "macOS 還不認得這份 Barvane。請結束後再重新打開。";
+"Another copy of Barvane is running, so this one doesn’t hide icons." = "另一份 Barvane 正在執行，所以這一份不會隱藏圖示。";
+"Another copy of Barvane is running. Quit it first, then uninstall." = "另一份 Barvane 正在執行。請先結束它，再解除安裝。";
+"Couldn’t put the menu bar switches back. Try uninstalling again." = "無法還原選單列開關，請再解除安裝一次。";
+"Couldn’t turn your icons back on. Choose the menu bar list again, or switch them on in System Settings › Menu Bar, then uninstall." = "無法重新打開圖示。請重新選擇選單列清單，或到「系統設定 › 選單列」打開，再解除安裝。";
+"Your icons didn’t come back: the menu bar stopped updating. Restart it from the panel, then uninstall." = "圖示沒有回來：選單列停止更新了。請從面板重新啟動選單列，再解除安裝。";
+"Nothing to uninstall: the Barvane app was not found." = "找不到 Barvane，沒有可解除安裝的項目。";
+"Couldn’t uninstall Barvane: %@" = "無法解除安裝 Barvane：%@";
+"Couldn’t move Barvane to the Trash: %@. Drag it there yourself." = "無法把 Barvane 移到垃圾桶：%@。請自行拖到垃圾桶。";
+"exit code %d" = "結束代碼 %d";
+"Couldn’t move Barvane to Applications: another app named Barvane is already there." = "無法把 Barvane 移到「應用程式」：那裡已經有同名的 App。";
+"Couldn’t move Barvane to Applications: macOS didn’t allow it. Drag Barvane into Applications in Finder and open it from there." = "無法把 Barvane 移到「應用程式」：macOS 不允許。請在 Finder 中拖進「應用程式」，再從那裡打開。";
+"Couldn’t move Barvane to Applications: %@" = "無法把 Barvane 移到「應用程式」：%@";
+"this copy isn’t an app bundle." = "這一份不是 App 套件。";
+"%@ is a link." = "%@ 是連結。";
+"couldn’t open the copy in Applications." = "無法打開「應用程式」裡的那一份。";
+"the downloaded copy changed while Barvane was running." = "下載的那一份在 Barvane 執行時有變動。";
+"Barvane is there now, but couldn’t reopen. Quit it and open it from Applications." = "Barvane 已經移過去，但無法重新打開。請結束後從「應用程式」打開。";
+
+/* 同一個名稱，用一般空格的寫法 */
+"Device Control and Data Access" = "裝置控制和資料取用";
+"System & App Protection Override" = "System & App Protection Override";
+
+/* 三層設定視窗 */
+"Barvane Settings" = "Barvane 設定";
+"Always shown" = "永久顯示";
+"Barvane’s bar" = "Barvane 長條";
+"Always hidden" = "永久隱藏";
+"Stays in the menu bar." = "一直留在選單列上。";
+"Click the Barvane icon to see these in a bar below it." = "點 Barvane 圖示，就會在下方的長條中出現。";
+"Shows neither in the menu bar nor in the bar." = "選單列和長條中都不會出現。";
+"Drag apps here" = "把 App 拖到這裡";
+"Move to %@" = "移到「%@」";
+"No icons in this bar yet." = "長條裡還沒有圖示。";
+
+"Click Allow to let Barvane arrange your menu bar icons. That’s all it needs." = "按「允許」，Barvane 就能整理選單列圖示。只需要這一次。";
+"Click Allow again to hide or show icons. Until then, apps Barvane switched off stay off in System Settings › Menu Bar." = "再按一次「允許」就能繼續隱藏或顯示圖示。在那之前，Barvane 關閉的 App 在「系統設定 › 選單列」中會維持關閉。";
+"Try again, and don’t select another file." = "請再試一次，不要改選其他檔案。";
+"macOS needs your OK once. In the window that opens, click Allow." = "macOS 需要你同意一次。在打開的視窗按「允許」就好。";
+"Continue" = "繼續";
+"macOS asks for your OK" = "macOS 會請你同意";
