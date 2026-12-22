@@ -19,6 +19,11 @@ package final class Preferences {
         /// Entry key → `SwitchState` raw value: the switches Barvane turned off.
         package static let switchLedger = "switchedOffEntries"
         package static let listBookmark = "allowListBookmark"
+        package static let hiddenSystemItems = "hiddenSystemItems"
+        /// Icon → [value to put back, value Barvane wrote].
+        package static let systemSwitchRecords = "systemSwitchRecords"
+        package static let showsOnExternalDisplay = "showsOnExternalDisplay"
+        package static let showRules = "showRules"
     }
 
     /// Upper bounds so a corrupted or hand-edited plist cannot blow up memory or the
@@ -49,6 +54,43 @@ package final class Preferences {
     package var neverShown: Set<String> {
         get { readSet(Key.neverShown) }
         set { writeSet(newValue, Key.neverShown) }
+    }
+
+    /// macOS's own icons the user hid; kept apart from the apps, which the list switches.
+    package var hiddenSystemItems: Set<String> {
+        get { readSet(Key.hiddenSystemItems).filter { SystemItems.item($0) != nil } }
+        set { writeSet(newValue, Key.hiddenSystemItems) }
+    }
+
+    package var systemSwitchRecords: [String: SystemSwitchRecord] {
+        get {
+            (defaults.dictionary(forKey: Key.systemSwitchRecords) ?? [:]).reduce(into: [:]) { records, entry in
+                guard SystemItems.item(entry.key) != nil, let values = entry.value as? [Int], values.count == 2
+                else { return }
+                records[entry.key] = SystemSwitchRecord(original: values[0], written: values[1])
+            }
+        }
+        set {
+            guard !newValue.isEmpty else { return defaults.removeObject(forKey: Key.systemSwitchRecords) }
+            defaults.set(newValue.mapValues { [$0.original, $0.written] }, forKey: Key.systemSwitchRecords)
+        }
+    }
+
+    /// The bar's icons show in the menu bar while an external display is connected. Off by default.
+    package var showsOnExternalDisplay: Bool {
+        get { defaults.bool(forKey: Key.showsOnExternalDisplay) }
+        set { defaults.set(newValue, forKey: Key.showsOnExternalDisplay) }
+    }
+
+    /// None by default. Rules that can't be read are left out.
+    package var showRules: [ShowRule] {
+        get {
+            var seen: Set<ShowRule> = []
+            return (defaults.array(forKey: Key.showRules) ?? []).prefix(Self.maxEntries)
+                .compactMap { ($0 as? [String: String]).flatMap(ShowRule.init(plist:)) }
+                .filter { seen.insert($0).inserted }
+        }
+        set { defaults.set(newValue.map(\.plist), forKey: Key.showRules) }
     }
 
     /// Barvane has asked for the menu bar list by itself once; after that only a click does.

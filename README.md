@@ -2,7 +2,7 @@
 
 **English** | [繁體中文](README.zh-TW.md)
 
-Barvane is a menu bar manager for macOS 27. It sorts app icons into three groups: always shown in the menu bar, collected in a bar below the Barvane icon, or always hidden.
+Barvane is a menu bar manager for macOS 27. It sorts app and system icons into three groups: always shown in the menu bar, collected in a bar below the Barvane icon, or always hidden.
 
 [How it works](docs/HOW_IT_WORKS.md) | [Changelog](CHANGELOG.md) | [Issues](https://github.com/jackie30O7/Barvane/issues)
 
@@ -11,6 +11,9 @@ Barvane is a menu bar manager for macOS 27. It sorts app icons into three groups
 ## Features
 
 - Drag apps between the three groups in the settings window
+- Hide macOS's own icons as well, such as Wi-Fi, Battery, Bluetooth, Sound and Spotlight
+- Show the bar's icons in the menu bar while an external display is connected (optional)
+- Show a hidden icon while the Mac runs on battery or while a chosen app is open (optional)
 - Open an icon's menu from the bar
 - Type to search the bar, and press Return to open the result
 - Barvane's own icon stays next to Control Center, so macOS does not fold it away
@@ -52,7 +55,9 @@ Barvane asks for both on first launch.
 ## Limitations
 
 - All icons of an app are hidden together.
-- Barvane relies on an undocumented macOS file format. A macOS update may change it; Barvane then stops hiding icons.
+- The clock and Control Center cannot be hidden; macOS has no switch for them.
+- Opening a hidden system icon shows it in the menu bar until its menu closes.
+- Barvane relies on undocumented macOS settings. A macOS update may change them; Barvane then stops hiding icons.
 - After a crash, hidden icons stay hidden until Barvane is opened again or they are switched on in **System Settings > Menu Bar**.
 
 ## Building from source

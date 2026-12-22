@@ -86,10 +86,13 @@ package final class MenuBarSwitches {
 
     // MARK: - Reconcile
 
+    /// `revealed` are hidden apps shown for now; they stay hidden apps.
+    ///
     /// Save a hide before switching off. Commit a show only after a successful
     /// reconcile so a failed write leaves the original row available for a retry.
     package func reconcile(
-        hidden: inout Set<String>, hiding: Bool, loan: (target: String, group: Set<String>)?,
+        hidden: inout Set<String>, hiding: Bool, revealed: Set<String> = [],
+        loan: (target: String, group: Set<String>)?,
         toggle: (id: String, hide: Bool)? = nil, settingsActive: Bool
     ) -> Outcome {
         var requested = hidden
@@ -106,7 +109,8 @@ package final class MenuBarSwitches {
         }
         let wanted =
             hiding
-            ? Allowlist.switchedOff(hidden: requested, lent: loan?.group ?? [], ownBundleID: ownBundleID) : []
+            ? Allowlist.switchedOff(
+                hidden: requested, lent: revealed.union(loan?.group ?? []), ownBundleID: ownBundleID) : []
         let outcome = apply(
             hide: wanted, intent: requested, forceOn: forceOn,
             lend: loan.map { [$0.target] } ?? [], settingsActive: settingsActive)

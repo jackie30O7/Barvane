@@ -28,6 +28,8 @@ package struct MenuBarScan: Sendable {
     /// Apps whose icon is folded behind macOS's overflow arrow; nil when MenuBarAgent did
     /// not answer in time, so the caller can keep what it knew.
     package let folded: Set<String>?
+    /// macOS's own icons in the menu bar (`SystemItems`).
+    package let systemItems: Set<String>
 }
 
 /// Reads other apps' status items through Accessibility (`AXExtrasMenuBar`).
@@ -52,14 +54,19 @@ package enum MenuBarScanner {
     /// overflow arrow, or nil when Accessibility is not granted. MenuBarAgent is read on
     /// a lane of its own while the apps are swept, so it adds no time unless it is the
     /// slowest lane.
-    package static func scan(_ apps: [(pid: pid_t, bundleID: String)]) -> MenuBarScan? {
+    package static func scan(
+        _ apps: [(pid: pid_t, bundleID: String)], systemApps: [String: pid_t] = [:]
+    ) -> MenuBarScan? {
         guard AccessibilityTrust.isTrusted else { return nil }
         let slots = Mutex([[MenuBarItem]](repeating: [], count: apps.count))
         let agentPIDs = Mutex<Set<pid_t>?>(nil)
+        let system = Mutex<Set<String>>([])
         DispatchQueue.concurrentPerform(iterations: sweepWidth + 1) { lane in
             guard lane < sweepWidth else {
                 let found = agentSlotPIDs()
                 agentPIDs.withLock { $0 = found }
+                let own = systemItems(slots: found, appPIDs: systemApps)
+                system.withLock { $0 = own }
                 return
             }
             for index in stride(from: lane, to: apps.count, by: sweepWidth) {
@@ -70,7 +77,8 @@ package enum MenuBarScanner {
         let swept = slots.withLock { $0.flatMap { $0 } }
         let slotPIDs = agentPIDs.withLock { $0 }
         let folded = slotPIDs.map { foldedOwners(slotPIDs: $0, apps: apps, scanned: swept) }
-        return MenuBarScan(items: swept, slotPIDs: slotPIDs, folded: folded)
+        return MenuBarScan(
+            items: swept, slotPIDs: slotPIDs, folded: folded, systemItems: system.withLock { $0 })
     }
 
     /// The left edge of each app's status items on screen. Blocks like `scan`.

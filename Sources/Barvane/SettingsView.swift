@@ -1,6 +1,7 @@
 import AppKit
 import BarvaneCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// The settings window: three rows an app's icon can live in, moved by dragging, then the
 /// options.
@@ -27,6 +28,7 @@ struct SettingsView: View {
                 } else {
                     Card { SetupContent(controller: controller).padding(.vertical, 12) }
                 }
+                if controller.isReady { ShowRulesSection(controller: controller) }
                 moreOptions
                 systemSettings
                 HStack {
@@ -205,6 +207,96 @@ private struct AppTile: View {
                 Button("Move to \(other.title)") { controller.place(entry.bundleID, in: other) }
             }
         }
+    }
+}
+
+/// When hidden icons show by themselves: with an external display, or by a rule for one icon.
+private struct ShowRulesSection: View {
+    @Bindable var controller: ShelfController
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: SettingsMetrics.headerSpacing) {
+            Text("Show automatically").font(.headline).accessibilityAddTraits(.isHeader)
+                .padding(.leading, SettingsMetrics.inset)
+            Card {
+                SwitchRow(
+                    String(localized: "Show the bar’s icons while an external display is connected"),
+                    isOn: $controller.showsOnExternalDisplay
+                )
+                .help("Icons that are always hidden stay hidden.")
+                ForEach(controller.showRules) { rule in
+                    CardDivider()
+                    ruleRow(rule)
+                }
+                CardDivider()
+                HStack {
+                    Text("Show an icon under a condition").foregroundStyle(.secondary)
+                    Spacer(minLength: 8)
+                    addMenu
+                }
+                .frame(minHeight: SettingsMetrics.rowHeight)
+            }
+        }
+    }
+
+    private func ruleRow(_ rule: ShowRule) -> some View {
+        let item = controller.look(of: rule.item)
+        return HStack(spacing: 8) {
+            ItemIcon(icon: item.icon, size: 16)
+            Text(item.name).lineLimit(1)
+            Spacer(minLength: 8)
+            Text(title(of: rule.condition)).foregroundStyle(.secondary).lineLimit(1)
+            Button {
+                controller.removeRule(rule)
+            } label: {
+                Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary)
+            }
+            .buttonStyle(.borderless)
+            .help("Remove condition")
+            .accessibilityLabel("Remove condition")
+        }
+        .frame(minHeight: SettingsMetrics.rowHeight)
+    }
+
+    private func title(of condition: ShowRule.Condition) -> String {
+        switch condition {
+        case .onBattery: String(localized: "On battery power")
+        case .running(let app): String(localized: "While \(controller.look(of: app).name) is open")
+        }
+    }
+
+    private var addMenu: some View {
+        let icons = controller.appEntries.filter { controller.tier(of: $0.bundleID) != .shown }
+        return Menu("Add…") {
+            ForEach(icons) { icon in
+                Menu(icon.name) {
+                    Button("On battery power") {
+                        controller.addRule(ShowRule(item: icon.bundleID, condition: .onBattery))
+                    }
+                    Menu("While an app is open") {
+                        ForEach(controller.openApps) { app in
+                            Button(app.name) {
+                                controller.addRule(ShowRule(item: icon.bundleID, condition: .running(app.bundleID)))
+                            }
+                        }
+                        Divider()
+                        Button("Choose App…") { chooseApp(for: icon.bundleID) }
+                    }
+                }
+            }
+        }
+        .fixedSize()
+        .controlSize(.small)
+        .disabled(icons.isEmpty)
+        .help("Pick a hidden icon and when it shows")
+    }
+
+    private func chooseApp(for item: String) {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.application]
+        panel.directoryURL = URL(filePath: "/Applications")
+        guard panel.runModal() == .OK, let id = panel.url.flatMap(Bundle.init(url:))?.bundleIdentifier else { return }
+        controller.addRule(ShowRule(item: item, condition: .running(id)))
     }
 }
 
@@ -516,7 +608,7 @@ private struct SwitchRow: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Text(name).accessibilityHidden(true)
+            Text(name).fixedSize(horizontal: false, vertical: true).padding(.vertical, 4).accessibilityHidden(true)
             Spacer(minLength: 8)
             // The section's controlSize does not reach a switch, and a full-size one is
             // taller than the 20 pt app icon beside it.

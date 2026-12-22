@@ -26,6 +26,18 @@ The data is an array that alternates keys and entries. A key names the app Syste
 - Barvane skips Apple's own entries, its own entry and keys it can't record (empty or longer than 255 bytes). It also skips a key listed twice with different values, unless it already has a record for that key. In that case restoring switches both on. An app listed only under skipped entries gets a note in the panel.
 - If the list doesn't decode (not data, not an array of pairs), hiding turns off and the list is never written. If one entry looks different (not a dictionary, no real `isAllowed`), hiding turns off too, and Barvane still switches back on the entries it switched off, writing the odd entry back as read. What it can't switch back on, the panel points to System Settings › Menu Bar for. A missing file or key means MenuBarAgent hasn't made the list yet; opening Menu Bar settings once makes it.
 
+### macOS's own icons
+
+The list doesn't hold the icons macOS draws itself. Each has its own setting, which the checkboxes in System Settings › Menu Bar change too (`SystemItems`): a number in `com.apple.controlcenter`, current host (8 hides, 2 shows or shows when active, 18 always shows, no value means the default), or a Boolean of the app that draws it (Spotlight, Text Input). They need no file access. The keys come from [Chest](https://github.com/boringbar/chest); `Battery` was measured on macOS 27.0.1.
+
+Before changing one, Barvane saves the value it replaces and the value it writes (`systemSwitchRecords`), so quitting puts back exactly what was there, also after a crash. If the setting then holds another value that shows the icon, someone else switched it on, and Barvane shows it again. The settings window lists the icons that are in the menu bar, switched on or hidden by Barvane.
+
+These icons have no readable menu while hidden. Opening one switches it on, waits until it is drawn, presses it, and switches it off once what it opened has closed.
+
+### Showing hidden icons by themselves
+
+`ShowConditions` works out which hidden icons belong in the menu bar now: the bar's icons with an external display connected, and icons with a rule that holds (battery power, or an open app). They stay in their row; only their switch goes on. Barvane reacts to display, power source and app launch notifications, listens only for what a setting or rule needs, and polls nothing. Both are off by default.
+
 ### What Barvane keeps
 
 Before every write Barvane records, in its own preferences (`switchedOffEntries`), each entry it is about to switch off or on (write-ahead), and after reading the list back it finalizes the record. It records only entries it found on and switched off itself, so an app you switched off in System Settings is never switched on by Barvane, unless you show that app in Barvane. Opening such an app's menu from the panel may switch it on for a moment; it goes back off when the menu closes (or at Quit) and is never recorded. That loan is kept only in memory: a crash while the menu is open leaves the switch on, and if the app is also hidden in Barvane, the next launch switches it off as Barvane's own, so a later Quit switches it on.

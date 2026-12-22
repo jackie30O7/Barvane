@@ -2,7 +2,7 @@
 
 [English](README.md) | **繁體中文**
 
-Barvane 是 macOS 27 的選單列圖示管理工具，把 App 圖示分成三層：永久顯示在選單列、收進 Barvane 圖示下方的長條，或永久隱藏。
+Barvane 是 macOS 27 的選單列圖示管理工具，把 App 和系統圖示分成三層：永久顯示在選單列、收進 Barvane 圖示下方的長條，或永久隱藏。
 
 [運作方式（英文）](docs/HOW_IT_WORKS.md) | [更新紀錄](CHANGELOG.md#更新紀錄) | [問題回報](https://github.com/jackie30O7/Barvane/issues)
 
@@ -11,6 +11,9 @@ Barvane 是 macOS 27 的選單列圖示管理工具，把 App 圖示分成三層
 ## 功能
 
 - 在設定視窗中拖曳 App，決定它屬於哪一層
+- 也能隱藏 macOS 自己的圖示，例如 Wi-Fi、電池、藍牙、聲音和 Spotlight
+- 連接外接螢幕時，讓長條中的圖示顯示在選單列（可選）
+- 使用電池電力或指定的 App 打開時，自動顯示某個隱藏的圖示（可選）
 - 從長條打開圖示的選單
 - 打開長條後直接打字搜尋，按 Return 打開
 - Barvane 圖示固定在控制中心旁邊，不會被 macOS 收起來
@@ -52,7 +55,9 @@ Barvane 必須放在 `/Applications` 或其子檔案夾。Barvane 不會檢查�
 ## 已知限制
 
 - 同一個 App 的多個圖示會一起隱藏。
-- 使用 Apple 未公開的檔案格式，macOS 更新後可能改變；屆時 Barvane 會停止隱藏圖示。
+- 時鐘和控制中心無法隱藏，macOS 沒有提供開關。
+- 打開隱藏的系統圖示時，它會暫時出現在選單列，選單關閉後再隱藏。
+- 使用 Apple 未公開的設定，macOS 更新後可能改變；屆時 Barvane 會停止隱藏圖示。
 - 若當機，圖示會保持隱藏，直到重新打開 Barvane，或到「系統設定 › 選單列」手動打開。
 
 ## 從原始碼建置

@@ -296,6 +296,15 @@ package final class ItemPresser: Sendable {
         }
     }
 
+    /// Opens one of macOS's own icons while its switch is on (`openSystemItem(_:)`).
+    @MainActor
+    package func open(_ item: SystemItem, completion: @escaping @MainActor @Sendable (PressOutcome) -> Void) {
+        queue.async {
+            let outcome = Self.openSystemItem(item)
+            Task { @MainActor in completion(outcome) }
+        }
+    }
+
     // MARK: - Decision logic (on `queue`)
 
     /// One press, never two: a second press would close what the first opened.

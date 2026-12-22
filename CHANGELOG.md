@@ -2,6 +2,12 @@
 
 *[繁體中文版在下方](#更新紀錄)*
 
+## 1.3.0
+
+- macOS's own icons (Wi-Fi, Battery, Bluetooth, Sound, Focus, Spotlight and others) can be moved between the three groups
+- Optional: show the bar's icons while an external display is connected
+- Optional: show a hidden icon on battery power or while a chosen app is open
+
 ## 1.2.0
 
 First public version.
@@ -19,6 +25,12 @@ First public version.
 ---
 
 # 更新紀錄
+
+## 1.3.0
+
+- macOS 自己的圖示（Wi-Fi、電池、藍牙、聲音、專注模式、Spotlight 等）也能分到三層
+- 可選：連接外接螢幕時，顯示長條中的圖示
+- 可選：使用電池電力或指定的 App 打開時，顯示某個隱藏的圖示
 
 ## 1.2.0
 
