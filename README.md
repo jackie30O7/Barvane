@@ -22,21 +22,17 @@ Barvane makes no network requests and does not record the screen. Opening at log
 ## Requirements
 
 - macOS 27.0 or later
-- Xcode Command Line Tools, to build it
+- A Mac with Apple silicon
 
 Barvane has been tested on one Apple silicon Mac.
 
 ## Installation
 
-There is no prebuilt download yet. Build and install from source:
+1. Download `Barvane.dmg` from the [latest release](https://github.com/jackie30O7/Barvane/releases/latest).
+2. Open the disk image and drag Barvane to Applications.
+3. Open Barvane. macOS blocks the first launch because the app is signed with a self-signed certificate and is not notarized. To allow it, go to **System Settings > Privacy & Security** and click **Open Anyway**.
 
-```bash
-git clone https://github.com/jackie30O7/Barvane.git
-cd Barvane
-BARVANE_INSTALL_DIR=/Applications bash build.sh --install
-```
-
-Barvane must be in `/Applications` or one of its subfolders. The build script signs with a certificate named "Local Code Signing" if your keychain has one, and ad hoc otherwise. After rebuilding an ad hoc signed copy, macOS may ask for the permissions again.
+Barvane must stay in `/Applications` or one of its subfolders. It does not check for updates; new versions are listed on the [releases page](https://github.com/jackie30O7/Barvane/releases).
 
 ### Permissions
 
@@ -59,7 +55,17 @@ Barvane asks for both on first launch.
 - Barvane relies on an undocumented macOS file format. A macOS update may change it; Barvane then stops hiding icons.
 - After a crash, hidden icons stay hidden until Barvane is opened again or they are switched on in **System Settings > Menu Bar**.
 
-## Development
+## Building from source
+
+Requires the Xcode Command Line Tools.
+
+```bash
+git clone https://github.com/jackie30O7/Barvane.git
+cd Barvane
+BARVANE_INSTALL_DIR=/Applications bash build.sh --install
+```
+
+The build script signs with a certificate named "Local Code Signing" if your keychain has one, and ad hoc otherwise. After rebuilding an ad hoc signed copy, macOS may ask for the permissions again.
 
 ```bash
 swift run BarvaneTests      # run the tests

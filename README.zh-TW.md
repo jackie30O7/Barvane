@@ -22,21 +22,17 @@ Barvane 不連網，也不錄製螢幕。「登入時打開」和「自動隱藏
 ## 系統需求
 
 - macOS 27.0 或以上
-- 編譯時需要 Xcode 命令列工具
+- 配備 Apple 晶片的 Mac
 
 目前只在一台 Apple 晶片的 Mac 上測試過。
 
 ## 安裝
 
-目前沒有提供編譯好的下載檔，請從原始碼編譯並安裝：
+1. 從[最新版本](https://github.com/jackie30O7/Barvane/releases/latest)下載 `Barvane.dmg`。
+2. 開啟磁碟映像檔，將 Barvane 拖曳到「應用程式」。
+3. 開啟 Barvane。本程式使用自簽憑證且未經 Apple 公證，因此 macOS 會阻擋首次開啟。請到 **系統設定 > 隱私權與安全性**，按 **強制打開**。
 
-```bash
-git clone https://github.com/jackie30O7/Barvane.git
-cd Barvane
-BARVANE_INSTALL_DIR=/Applications bash build.sh --install
-```
-
-Barvane 必須放在 `/Applications` 或其子檔案夾。如果鑰匙圈裡有名為「Local Code Signing」的憑證，編譯腳本會用它簽章，否則使用臨時簽章。使用臨時簽章時，重新編譯後 macOS 可能會再次要求權限。
+Barvane 必須放在 `/Applications` 或其子檔案夾。Barvane 不會檢查更新，新版本請見[發佈頁面](https://github.com/jackie30O7/Barvane/releases)。
 
 ### 權限
 
@@ -59,7 +55,17 @@ Barvane 必須放在 `/Applications` 或其子檔案夾。如果鑰匙圈裡有�
 - 使用 Apple 未公開的檔案格式，macOS 更新後可能改變；屆時 Barvane 會停止隱藏圖示。
 - 若當機，圖示會保持隱藏，直到重新打開 Barvane，或到「系統設定 › 選單列」手動打開。
 
-## 開發
+## 從原始碼建置
+
+需要 Xcode Command Line Tools。
+
+```bash
+git clone https://github.com/jackie30O7/Barvane.git
+cd Barvane
+BARVANE_INSTALL_DIR=/Applications bash build.sh --install
+```
+
+如果鑰匙圈裡有名為「Local Code Signing」的憑證，編譯腳本會用它簽章，否則使用臨時簽章。使用臨時簽章時，重新編譯後 macOS 可能會再次要求權限。
 
 ```bash
 swift run BarvaneTests      # 執行測試

@@ -1,6 +1,7 @@
 #!/bin/bash
 # 編譯 Barvane.app
 #   bash build.sh            → 產生 build/Barvane.app
+#   bash build.sh --release  → 另外做出 build/Barvane.dmg（給大家下載安裝）
 #   bash build.sh --install  → 編好後安裝到專案旁邊（BARVANE_INSTALL_DIR 可指定）並重新啟動
 # 需要 macOS 27 和 Xcode 命令列工具（xcode-select --install）。
 set -euo pipefail
@@ -28,6 +29,20 @@ codesign --verify --strict "$APP"
 # 只讓系統認得安裝好的那一份，否則 Barvane 會判定有兩份而停止隱藏
 "$LSREGISTER" -u "$APP" >/dev/null 2>&1 || true
 echo "完成：$APP（簽章：$IDENTITY）"
+
+if [[ "${1:-}" == "--release" ]]; then
+  # 磁碟映像檔：App 加上「應用程式」的捷徑，拖一下就裝好
+  VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")"
+  DMG="build/Barvane.dmg"
+  STAGE="$(mktemp -d)"
+  trap 'rm -rf "$STAGE"' EXIT
+  ditto --norsrc --noextattr --noqtn "$APP" "$STAGE/Barvane.app"
+  ln -s /Applications "$STAGE/Applications"
+  hdiutil create -quiet -volname "Barvane $VERSION" -srcfolder "$STAGE" -fs HFS+ -format UDZO -ov "$DMG"
+  codesign --force --timestamp=none -s "$IDENTITY" "$DMG"
+  hdiutil verify -quiet "$DMG"
+  echo "發佈用：$DMG"
+fi
 
 [[ "${1:-}" == "--install" ]] || exit 0
 if [[ -e "$DEST" && "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$DEST/Contents/Info.plist" 2>/dev/null)" != "app.barvane" ]]; then
