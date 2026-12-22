@@ -1,45 +1,75 @@
 # Barvane
 
-macOS 27 選單列圖示管理工具。把圖示分成三層：永久顯示、收進 Barvane 長條、永久隱藏。
+**English** | [繁體中文](README.zh-TW.md)
 
-## 功能
+Barvane is a menu bar manager for macOS 27. It sorts app icons into three groups: always shown in the menu bar, collected in a bar below the Barvane icon, or always hidden.
 
-- 在設定視窗中拖曳 App，決定它屬於哪一層。右鍵點 Barvane 圖示，選「設定⋯」即可打開。
-- 點 Barvane 圖示，下方會出現長條，列出第二層的 App。按一下圖示就打開它的選單。
-- 打開長條後直接打字搜尋，按 Return 打開。
-- Barvane 圖示固定在控制中心旁邊，不會被 macOS 的「«」收起來。
-- 可自訂全域快速鍵（預設沒有設定）。
-- 拖曳調整長條中的順序。
-- 介面支援繁體中文與英文。
+[How it works](docs/HOW_IT_WORKS.md) | [Changelog](CHANGELOG.md) | [Issues](https://github.com/jackie30O7/Barvane/issues)
 
-Barvane 不連網、不錄製螢幕。登入時打開、自動隱藏新的 App 預設都是關閉的。
+> This project is written and maintained with [Claude Code](https://claude.com/claude-code). See [AI_DISCLOSURE.md](AI_DISCLOSURE.md).
 
-## 系統需求與權限
+## Features
 
-- macOS 27.0 或以上。
-- 輔助使用：尋找圖示並打開選單。
-- 一個系統檔案（`group.com.apple.controlcenter.plist`）：切換「系統設定 › 選單列 › 在選單列中允許」的開關。
+- Drag apps between the three groups in the settings window
+- Open an icon's menu from the bar
+- Type to search the bar, and press Return to open the result
+- Barvane's own icon stays next to Control Center, so macOS does not fold it away
+- Optional global keyboard shortcut
+- Localized in 20 languages, following the macOS language
 
-第一次打開時，Barvane 會自動索取這兩項權限。系統檔案已經選好，只要按「允許」。
+Barvane makes no network requests and does not record the screen. Opening at login and hiding new apps are off by default.
 
-App 必須放在 `/Applications` 或其子檔案夾中。
+## Requirements
 
-## 編譯
+- macOS 27.0 or later
+- Xcode Command Line Tools, to build it
+
+Barvane has been tested on one Apple silicon Mac.
+
+## Installation
+
+There is no prebuilt download yet. Build and install from source:
 
 ```bash
-bash build.sh --install       # 編譯、安裝並啟動
-swift run BarvaneTests        # 測試
-scripts/check-strings.sh      # 檢查翻譯是否完整
+git clone https://github.com/jackie30O7/Barvane.git
+cd Barvane
+BARVANE_INSTALL_DIR=/Applications bash build.sh --install
 ```
 
-## 已知限制
+Barvane must be in `/Applications` or one of its subfolders. The build script signs with a certificate named "Local Code Signing" if your keychain has one, and ad hoc otherwise. After rebuilding an ad hoc signed copy, macOS may ask for the permissions again.
 
-- 同一個 App 的多個圖示會一起隱藏。
-- 使用 Apple 未公開的設定格式，macOS 更新後可能失效；格式不符時 Barvane 會停止隱藏。
-- 正常結束時會還原所有圖示。若當機，圖示會保持隱藏，直到重新打開 Barvane，或到「系統設定 › 選單列」手動打開。
+### Permissions
 
-運作方式見 [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md)。
+Barvane asks for both on first launch.
 
-## 授權
+| Permission | Purpose |
+|---|---|
+| Accessibility | Find menu bar icons and open their menus |
+| Access to `group.com.apple.controlcenter.plist` | Change the switches in **System Settings > Menu Bar > Allow in the Menu Bar**. The file is already selected; click **Allow**. |
 
-MIT。以 [CapyBar](https://github.com/stepn1k/CapyBar) 為基礎，見 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+## Usage
+
+- Click the Barvane icon to show the bar.
+- Right-click the icon and choose **Settings…** to sort apps into groups.
+- Quit Barvane to bring every hidden icon back.
+
+## Limitations
+
+- All icons of an app are hidden together.
+- Barvane relies on an undocumented macOS file format. A macOS update may change it; Barvane then stops hiding icons.
+- After a crash, hidden icons stay hidden until Barvane is opened again or they are switched on in **System Settings > Menu Bar**.
+
+## Development
+
+```bash
+swift run BarvaneTests      # run the tests
+scripts/check-strings.sh    # check that every text is translated
+```
+
+See [How it works](docs/HOW_IT_WORKS.md) and [Reliability](docs/RELIABILITY.md).
+
+## License
+
+Released under the [MIT License](LICENSE), without warranty of any kind. Barvane is based on [CapyBar](https://github.com/stepn1k/CapyBar) by stepn1k; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+Barvane is not affiliated with Apple Inc. or Anthropic. macOS is a trademark of Apple Inc.

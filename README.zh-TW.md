@@ -1,0 +1,73 @@
+# Barvane
+
+[English](README.md) | **繁體中文**
+
+Barvane 是 macOS 27 的選單列圖示管理工具，把 App 圖示分成三層：永久顯示在選單列、收進 Barvane 圖示下方的長條，或永久隱藏。
+
+[運作方式（英文）](docs/HOW_IT_WORKS.md) | [更新紀錄](CHANGELOG.md#更新紀錄) | [問題回報](https://github.com/jackie30O7/Barvane/issues)
+
+> 本專案使用 [Claude Code](https://claude.com/claude-code) 開發與維護，詳見 [AI_DISCLOSURE.md](AI_DISCLOSURE.md#ai-使用聲明)。
+
+## 功能
+
+- 在設定視窗中拖曳 App，決定它屬於哪一層
+- 從長條打開圖示的選單
+- 打開長條後直接打字搜尋，按 Return 打開
+- Barvane 圖示固定在控制中心旁邊，不會被 macOS 收起來
+- 可自訂全域快速鍵
+- 支援 20 種語言，跟隨 macOS 的語言設定
+
+Barvane 不連網，也不錄製螢幕。「登入時打開」和「自動隱藏新的 App」預設關閉。
+
+## 系統需求
+
+- macOS 27.0 或以上
+- 編譯時需要 Xcode 命令列工具
+
+目前只在一台 Apple 晶片的 Mac 上測試過。
+
+## 安裝
+
+目前沒有提供編譯好的下載檔，請從原始碼編譯並安裝：
+
+```bash
+git clone https://github.com/jackie30O7/Barvane.git
+cd Barvane
+BARVANE_INSTALL_DIR=/Applications bash build.sh --install
+```
+
+Barvane 必須放在 `/Applications` 或其子檔案夾。如果鑰匙圈裡有名為「Local Code Signing」的憑證，編譯腳本會用它簽章，否則使用臨時簽章。使用臨時簽章時，重新編譯後 macOS 可能會再次要求權限。
+
+### 權限
+
+第一次打開時，Barvane 會自動索取以下兩項：
+
+| 權限 | 用途 |
+|---|---|
+| 輔助使用 | 尋找選單列圖示並打開選單 |
+| 取用 `group.com.apple.controlcenter.plist` | 切換「系統設定 › 選單列 › 在選單列中允許」的開關。檔案已經選好，按「允許」即可。 |
+
+## 使用方式
+
+- 點 Barvane 圖示，打開長條。
+- 右鍵點圖示，選「設定⋯」，為 App 分層。
+- 結束 Barvane，所有隱藏的圖示都會恢復。
+
+## 已知限制
+
+- 同一個 App 的多個圖示會一起隱藏。
+- 使用 Apple 未公開的檔案格式，macOS 更新後可能改變；屆時 Barvane 會停止隱藏圖示。
+- 若當機，圖示會保持隱藏，直到重新打開 Barvane，或到「系統設定 › 選單列」手動打開。
+
+## 開發
+
+```bash
+swift run BarvaneTests      # 執行測試
+scripts/check-strings.sh    # 檢查翻譯是否完整
+```
+
+## 授權
+
+以 [MIT 授權](LICENSE)釋出，不提供任何保證。Barvane 以 stepn1k 的 [CapyBar](https://github.com/stepn1k/CapyBar) 為基礎，詳見 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+
+Barvane 與 Apple Inc. 及 Anthropic 無關。macOS 是 Apple Inc. 的商標。

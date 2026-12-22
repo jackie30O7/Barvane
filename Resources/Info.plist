@@ -13,14 +13,32 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.1.3</string>
+	<string>1.2.0</string>
 	<key>CFBundleVersion</key>
-	<string>6</string>
+	<string>7</string>
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
 	<key>CFBundleLocalizations</key>
 	<array>
+		<string>ar</string>
+		<string>de</string>
 		<string>en</string>
+		<string>es</string>
+		<string>fa</string>
+		<string>fil</string>
+		<string>fr</string>
+		<string>he</string>
+		<string>hi</string>
+		<string>id</string>
+		<string>it</string>
+		<string>ja</string>
+		<string>ko</string>
+		<string>pt</string>
+		<string>ru</string>
+		<string>th</string>
+		<string>tr</string>
+		<string>vi</string>
+		<string>zh-Hans</string>
 		<string>zh-Hant</string>
 	</array>
 	<key>CFBundleDevelopmentRegion</key>

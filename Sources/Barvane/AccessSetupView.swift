@@ -65,6 +65,7 @@ struct AccessSetupView: View {
                         .accessibilityHidden(true)
                 }
                 Text(title)
+                    .fixedSize(horizontal: false, vertical: true)
                     .font(.system(size: 15, weight: .semibold))
                     .accessibilityAddTraits(.isHeader)
             }
@@ -114,7 +115,8 @@ struct AccessSetupView: View {
                 HStack(spacing: 8) {
                     Button(action: cancel) { Text("Cancel").frame(maxWidth: .infinity, minHeight: 18) }
                         .controlSize(.large)
-                        .frame(width: 80)
+                        .frame(minWidth: 80)
+                        .fixedSize()
                         .help("Stop setup and close the panel")
                     primaryButton(String(localized: "Set Up Again"))
                 }

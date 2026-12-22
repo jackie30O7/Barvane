@@ -12,6 +12,12 @@ extension PanelNavigator {
 
 @MainActor
 func keyboardTests() {
+    section("Right-to-left panel: the side arrows trade places")
+    check(PanelKeyRoute.key(.left).mirrored == .key(.right), "← moves to the next icon")
+    check(PanelKeyRoute.key(.right).mirrored == .key(.left), "→ moves to the one before")
+    check(PanelKeyRoute.key(.up).mirrored == .key(.up), "↑ stays")
+    check(PanelKeyRoute.openSearch.mirrored == .openSearch, "other keys stay")
+
     let titles = [
         "Raycast", "Dropbox", "iStat Menus", "1Password", "Slack", "Stats", "Shottr", "LuLu", "Codex",
     ]

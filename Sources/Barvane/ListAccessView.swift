@@ -61,7 +61,8 @@ struct ListAccessView: View {
         HStack(spacing: 8) {
             Button(action: cancel) { Text("Cancel").frame(maxWidth: .infinity, minHeight: 18) }
                 .controlSize(.large)
-                .frame(width: 80)
+                .frame(minWidth: 80)
+                .fixedSize()
                 .help("Close the panel")
             Button(action: choose) {
                 Text("Continue").font(.system(size: 13, weight: .medium)).frame(maxWidth: .infinity, minHeight: 18)
@@ -85,6 +86,7 @@ struct NoListView: View {
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
             Text("macOS hasn’t made its menu bar list yet").font(.headline)
+                .fixedSize(horizontal: false, vertical: true)
             Text("Open Menu Bar settings once so macOS creates it, then open this panel again.")
                 .font(.callout)
                 .foregroundStyle(.secondary)

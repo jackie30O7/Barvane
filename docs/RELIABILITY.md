@@ -18,7 +18,7 @@ The other direction matters as much: every switch Barvane turned off must come b
 | You switch a restored app off in System Settings | It is off | Respects the edit even if its icon has yet to appear. Both directions use the same 5-second grace period after leaving System Settings |
 | A restored app or its helper starts later | Its switch is on | Checks for its place in the bar after 1.5 s. A panel scan can also confirm it, including a folded icon |
 | The list file changes for any other reason | Whatever the writer did | Checks the list 0.3 s later |
-| MenuBarAgent stops applying the list (rare) | The file is right, the icons stay, and MenuBarAgent may later write its stale "off" back | 1.5 s after switching apps off, checks that they left the menu bar; 1.5 s after switching apps back on, that they came back. If not, the panel offers **Restart Menu Bar**. Barvane retries a stale "off" unless it detects a manual change in System Settings. Barvane never restarts it by itself |
+| MenuBarAgent stops applying the list (rare) | The file is right, the icons stay, and MenuBarAgent may later write its stale "off" back | 1.5 s after switching apps off, checks that they left the menu bar, and looks a second time before it warns; 1.5 s after switching apps back on, that they came back. If not, the panel offers **Restart Menu Bar**. Barvane retries a stale "off" unless it detects a manual change in System Settings. Barvane never restarts it by itself |
 | Accessibility taken away, or **Show All Icons** | — | Switches back on everything it switched off |
 | Quit, logout, restart, shutdown, `kill`, Homebrew uninstall | — | Switches back on everything it switched off before it exits. A Quit you chose says so if some stay off (no access to the list), and if icons didn't come back offers to restart the menu bar |
 | Restart and login | Switched back on at logout | Switches hidden apps off again at launch: their icons show until Barvane starts |
@@ -31,7 +31,7 @@ The logic is `MenuBarSwitches`, `SwitchLedger` and `SwitchKeeper` in `Sources/Ba
 
 ## How it's checked
 
-**Automated** (`swift run BarvaneTests`, runs in CI): `switchPlanTests` covers every cell of the reconcile table, `menuBarSwitchesTests` the record written before the list, failed reads and writes, an unknown format, crashes and Option-held launches, `reliabilityTests` every recheck above, and `regressionTests` whole journeys (quit and relaunch, a crash, a switch flipped in System Settings, an app listed late, lost access). All of it runs against a fake list and a test clock with the shipping delays; no test touches the real list or menu bar.
+**Automated** (`swift run BarvaneTests`): `switchPlanTests` covers every cell of the reconcile table, `menuBarSwitchesTests` the record written before the list, failed reads and writes, an unknown format, crashes and Option-held launches, `reliabilityTests` every recheck above, and `regressionTests` whole journeys (quit and relaunch, a crash, a switch flipped in System Settings, an app listed late, lost access). All of it runs against a fake list and a test clock with the shipping delays; no test touches the real list or menu bar.
 
 **On a real Mac** (`scripts/check-reliability.sh`), with Barvane in /Applications and a running app hidden:
 

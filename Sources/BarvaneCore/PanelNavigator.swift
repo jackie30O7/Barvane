@@ -562,6 +562,16 @@ package enum PanelKeyRoute: Equatable, Sendable {
     /// Not the panel's: menus, other shortcuts, keys with no meaning here.
     case passThrough
 
+    /// The same key where the panel runs from right to left: ← and → trade places, so the
+    /// selection still moves the way the arrow points.
+    package var mirrored: PanelKeyRoute {
+        switch self {
+        case .key(.left): .key(.right)
+        case .key(.right): .key(.left)
+        default: self
+        }
+    }
+
     /// Key codes are layout-independent, so ⌘F works with any keyboard layout.
     package init(keyCode: UInt16, characters: String, modifiers: KeyCombo.Modifiers) {
         if modifiers.contains(.command) {

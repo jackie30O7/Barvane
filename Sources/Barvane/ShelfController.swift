@@ -182,6 +182,7 @@ final class ShelfController {
     /// `isRepeat`: the key is held down (`PanelNavigator.handle`).
     func handlePanelKey(_ route: PanelKeyRoute, isRepeat: Bool = false) -> PanelNavigator.Effect {
         guard isReady else { return route == .key(.escape) ? .close : .ignored }
+        let route = NSApp.userInterfaceLayoutDirection == .rightToLeft ? route.mirrored : route
         updateNavigatorZones()
         if !hasIconKeys {
             // Without icons there is no search: only Tab, Escape, the arrows (which start
