@@ -40,11 +40,22 @@ Barvane 不錄製螢幕。只有檢查和下載新版本時才會連線到 GitHu
 
 ## 安裝
 
+使用 [Homebrew](https://brew.sh)：
+
+```bash
+brew install --cask jackie30O7/tap/barvane
+```
+
+或不使用 Homebrew：
+
 1. 從[最新版本](https://github.com/jackie30O7/Barvane/releases/latest)下載 `Barvane.dmg`。
 2. 開啟磁碟映像檔，將 Barvane 拖曳到「應用程式」。
-3. 開啟 Barvane。本程式使用自簽憑證且未經 Apple 公證，因此 macOS 會阻擋首次開啟。請到 **系統設定 > 隱私權與安全性**，按 **強制打開**。
+
+兩種方式都一樣：本程式使用自簽憑證且未經 Apple 公證，因此 macOS 會阻擋首次開啟。請先打開一次 Barvane，再到 **系統設定 > 隱私權與安全性**，按 **強制打開**。
 
 Barvane 必須放在 `/Applications` 或其子檔案夾。更新時，右鍵點 Barvane 圖示，選「檢查更新…」就能安裝；新版本的簽章必須和你手上這一份相同才會安裝。也可以到[發佈頁面](https://github.com/jackie30O7/Barvane/releases)。
+
+用 Homebrew 安裝的，執行 `brew uninstall --cask barvane` 即可移除，加上 `--zap` 會一併刪除設定。移除前，所有隱藏的圖示都會先恢復。
 
 ### 權限
 

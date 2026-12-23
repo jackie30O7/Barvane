@@ -40,11 +40,22 @@ Barvane has been tested on one Apple silicon Mac.
 
 ## Installation
 
+With [Homebrew](https://brew.sh):
+
+```bash
+brew install --cask jackie30O7/tap/barvane
+```
+
+Or without Homebrew:
+
 1. Download `Barvane.dmg` from the [latest release](https://github.com/jackie30O7/Barvane/releases/latest).
 2. Open the disk image and drag Barvane to Applications.
-3. Open Barvane. macOS blocks the first launch because the app is signed with a self-signed certificate and is not notarized. To allow it, go to **System Settings > Privacy & Security** and click **Open Anyway**.
+
+With either method, macOS blocks the first launch because the app is signed with a self-signed certificate and is not notarized. Open Barvane once, then go to **System Settings > Privacy & Security** and click **Open Anyway**.
 
 Barvane must stay in `/Applications` or one of its subfolders. Right-click the Barvane icon and choose **Check for Updates…** to install a new version; it is accepted only if it is signed with the same certificate as your copy. New versions are also on the [releases page](https://github.com/jackie30O7/Barvane/releases).
+
+To remove a copy installed with Homebrew, run `brew uninstall --cask barvane`; add `--zap` to remove its settings too. Every hidden icon comes back first.
 
 ### Permissions
 
