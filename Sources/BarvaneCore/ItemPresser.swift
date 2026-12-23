@@ -99,6 +99,8 @@ package protocol PressEnvironment: AnyObject {
     /// AXPress on the item's element without requiring it to be drawn (a switched-off item
     /// keeps its element in the app's own `AXExtrasMenuBar`).
     func pressInPlace(_ item: MenuBarItem) -> (success: Bool, elapsed: TimeInterval)
+    /// What the item says about itself: title, description, help and value.
+    func itemText(_ item: MenuBarItem) -> [String]
     func isFrontmost(_ pid: pid_t) -> Bool
     /// Waits up to `timeout` for new windows of `pid` that hang from a menu bar
     /// (`MenuBarGeometry.isShownWindow`) or answer the press elsewhere
@@ -312,6 +314,7 @@ package final class ItemPresser: Sendable {
         guard env.isSameApp(item) else { return .gone }
         let before = env.windowSnapshot(item.pid)
         let wasFrontmost = env.isFrontmost(item.pid)
+        let text = env.itemText(item)
         let (success, elapsed) = env.pressInPlace(item)
         // A press that blocked tracked an NSMenu (closed by now) or hit a hung app.
         let blocked = elapsed >= menuTrackingThreshold
@@ -325,6 +328,9 @@ package final class ItemPresser: Sendable {
             return .opened
         case .nothing:
             if blocked { return success ? .opened : .noResponse }
+            // An icon that switches something on or off shows nothing but says so in its text
+            // (KeepingYouAwake). Pressing it again would switch it back.
+            if success, env.itemText(item) != text { return .opened }
             return .nothingShown(PressSnapshot(windows: before, wasFrontmost: wasFrontmost))
         }
     }
@@ -786,6 +792,13 @@ final class SystemPressEnvironment: PressEnvironment {
 
     func waitUntilClosed(_ windows: Set<CGWindowID>, pid: pid_t) {
         ItemPresser.waitUntilClosed(windows, pid: pid)
+    }
+
+    func itemText(_ item: MenuBarItem) -> [String] {
+        guard let element = ItemPresser.resolve(item) else { return [] }
+        return [kAXTitleAttribute, kAXDescriptionAttribute, kAXHelpAttribute, kAXValueAttribute].map {
+            MenuBarScanner.stringAttribute(element, $0) ?? ""
+        }
     }
 
     func pressInPlace(_ item: MenuBarItem) -> (success: Bool, elapsed: TimeInterval) {

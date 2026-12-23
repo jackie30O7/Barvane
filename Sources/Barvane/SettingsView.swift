@@ -28,11 +28,21 @@ struct SettingsView: View {
                 } else {
                     Card { SetupContent(controller: controller).padding(.vertical, 12) }
                 }
-                if controller.isReady { ShowRulesSection(controller: controller) }
+                if controller.isReady {
+                    ShowRulesSection(controller: controller)
+                    ProfilesSection(controller: controller)
+                }
                 moreOptions
                 systemSettings
                 HStack {
                     VersionLabel()
+                    Group {
+                        Button("Check for Updates…") { controller.openPage?(.updates) }
+                        Button("Permissions…") { controller.openPage?(.permissions) }
+                        Button("About Barvane") { controller.openPage?(.about) }
+                    }
+                    .buttonStyle(.link)
+                    .font(.caption2)
                     Spacer()
                     TipsButton(hotkey: controller.hotkey)
                 }
@@ -58,10 +68,34 @@ struct SettingsView: View {
 
     private var moreOptions: some View {
         Card {
-            SwitchRow(String(localized: "Hide new apps"), isOn: $controller.hideNewApps)
-                .help("Hide a newly installed app’s icon the first time it appears")
+            HStack(spacing: 8) {
+                Text("New apps")
+                Spacer(minLength: 8)
+                Picker("New apps", selection: $controller.newAppTier) {
+                    ForEach(IconTier.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                .labelsHidden()
+                .fixedSize()
+                .controlSize(.small)
+            }
+            .frame(minHeight: SettingsMetrics.rowHeight)
+            .help("Where a newly installed app’s icon goes the first time it appears")
             CardDivider()
             ShortcutRow(controller: controller)
+            CardDivider()
+            SwitchRow(
+                String(localized: "Open the bar when the pointer rests on the Barvane icon"),
+                isOn: $controller.opensOnHover)
+            CardDivider()
+            SwitchRow(String(localized: "Show names in the bar"), isOn: $controller.showsNames)
+            CardDivider()
+            SwitchRow(
+                String(localized: "Find always hidden icons when searching"), isOn: $controller.searchesNeverShown)
+            CardDivider()
+            SwitchRow(
+                String(localized: "Hide icons again 30 seconds after Show All Icons"), isOn: $controller.hidesAgain)
+            CardDivider()
+            IconRow(controller: controller)
             CardDivider()
             SwitchRow(String(localized: "Keep apps that aren’t running"), isOn: $controller.showsNotRunningApps)
                 .help("Keep hidden apps that aren’t running in this panel, greyed out; click one to open it")
@@ -82,6 +116,20 @@ struct SettingsView: View {
                 }
                 .font(.caption)
                 .padding(.vertical, 4)
+            }
+            if controller.isReady {
+                CardDivider()
+                HStack(spacing: 8) {
+                    Text("Settings file")
+                    Spacer(minLength: 8)
+                    Group {
+                        Button("Export…") { SettingsTransfer.export(controller) }
+                        Button("Import…") { SettingsTransfer.importFile(controller) }
+                    }
+                    .controlSize(.small)
+                }
+                .frame(minHeight: SettingsMetrics.rowHeight)
+                .help("Move your groups and options to another Mac, or keep a copy")
             }
         }
     }
@@ -295,8 +343,137 @@ private struct ShowRulesSection: View {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.application]
         panel.directoryURL = URL(filePath: "/Applications")
-        guard panel.runModal() == .OK, let id = panel.url.flatMap(Bundle.init(url:))?.bundleIdentifier else { return }
+        guard panel.runWithKeyboard() == .OK, let id = panel.url.flatMap(Bundle.init(url:))?.bundleIdentifier else {
+            return
+        }
         controller.addRule(ShowRule(item: item, condition: .running(id)))
+    }
+}
+
+extension ProfileTrigger {
+    var title: String {
+        switch self {
+        case .externalDisplay: String(localized: "When an external display is connected")
+        case .builtInDisplay: String(localized: "When only the built-in display is left")
+        case .battery: String(localized: "When on battery power")
+        case .powerAdapter: String(localized: "When the power adapter is connected")
+        }
+    }
+}
+
+/// Named arrangements of all icons, to switch between.
+private struct ProfilesSection: View {
+    let controller: ShelfController
+    @ViewState private var name = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: SettingsMetrics.headerSpacing) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("Profiles").font(.headline).accessibilityAddTraits(.isHeader)
+                Text("Each one remembers the group of every icon.").font(.caption).foregroundStyle(.secondary)
+            }
+            .padding(.leading, SettingsMetrics.inset)
+            Card {
+                ForEach(controller.profiles) { profile in
+                    row(profile)
+                    CardDivider()
+                }
+                HStack(spacing: 8) {
+                    TextField("Name", text: $name)
+                        .textFieldStyle(.roundedBorder)
+                        .onSubmit(save)
+                    Button("Save Current Groups", action: save)
+                        .disabled(Profile.clean(name) == nil)
+                }
+                .controlSize(.small)
+                .frame(minHeight: SettingsMetrics.rowHeight + 4)
+            }
+        }
+    }
+
+    private func row(_ profile: Profile) -> some View {
+        let isInUse = controller.isInUse(profile)
+        return HStack(spacing: 8) {
+            Text(profile.name).lineLimit(1)
+            if let trigger = profile.trigger {
+                Text(trigger.title).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            if isInUse {
+                Label("In use", systemImage: "checkmark").foregroundStyle(.secondary)
+            } else {
+                Button("Switch") { controller.useProfile(named: profile.name) }
+                    .controlSize(.small)
+                    .disabled(controller.isBusy)
+            }
+            Menu {
+                Button("Replace with Current Groups") { controller.saveProfile(profile.name) }.disabled(isInUse)
+                Picker("Switch Automatically", selection: trigger(of: profile)) {
+                    Text("Never").tag(ProfileTrigger?.none)
+                    ForEach(ProfileTrigger.allCases, id: \.self) { Text($0.title).tag(ProfileTrigger?.some($0)) }
+                }
+                Divider()
+                Button("Delete", role: .destructive) { controller.removeProfile(profile) }
+            } label: {
+                Image(systemName: "ellipsis.circle")
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .accessibilityLabel("Options for \(profile.name)")
+        }
+        .frame(minHeight: SettingsMetrics.rowHeight)
+    }
+
+    private func trigger(of profile: Profile) -> Binding<ProfileTrigger?> {
+        Binding(get: { profile.trigger }, set: { controller.setTrigger($0, of: profile) })
+    }
+
+    private func save() {
+        guard Profile.clean(name) != nil else { return }
+        controller.saveProfile(name)
+        name = ""
+    }
+}
+
+/// What the Barvane icon looks like: a few built-in ones, and an image of the user's.
+private struct IconRow: View {
+    let controller: ShelfController
+
+    var body: some View {
+        HStack(spacing: 2) {
+            Text("Barvane’s icon")
+            Spacer(minLength: 8)
+            ForEach(Array(IconStyle.allCases.enumerated()), id: \.element) { index, style in
+                if let image = style == .vane ? VaneIcon.closed : style.image(custom: controller.iconImage) {
+                    choice(style, image, number: index + 1)
+                }
+            }
+            Button("Choose Image…") { SettingsTransfer.chooseIcon(controller) }
+                .controlSize(.small)
+                .padding(.leading, 6)
+        }
+        .frame(minHeight: SettingsMetrics.rowHeight)
+    }
+
+    private func choice(_ style: IconStyle, _ image: NSImage, number: Int) -> some View {
+        let isPicked = controller.iconStyle == style
+        return Button {
+            controller.setIcon(style)
+        } label: {
+            Image(nsImage: image)
+                .resizable()
+                .scaledToFit()
+                .frame(width: 14, height: 14)
+                .frame(width: 22, height: 22)
+                .background(
+                    isPicked ? Color.accentColor.opacity(0.3) : .clear, in: RoundedRectangle(cornerRadius: 5)
+                )
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Icon \(number)")
+        .accessibilityAddTraits(isPicked ? .isSelected : [])
     }
 }
 
@@ -322,6 +499,7 @@ private struct TipsButton: View {
                 group(String(localized: "Keys")) {
                     if let hotkey { tip(hotkey.displayString, String(localized: "Open Barvane")) }
                     tip(String(localized: "Type or ⌘F"), String(localized: "Search"))
+                    tip("⌘1 – ⌘9", String(localized: "Open one of the first nine icons"))
                     tip("← → ↑ ↓", String(localized: "Move around the panel"))
                     tip(String(localized: "Return"), String(localized: "Open an icon’s menu"))
                     tip(String(localized: "Esc"), String(localized: "Clear search / Close"))

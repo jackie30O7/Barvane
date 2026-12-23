@@ -36,6 +36,15 @@ let suites: [(name: String, run: @MainActor () -> Void)] = [
     ("iconTierTests", { iconTierTests() }),
     ("systemItemTests", { systemItemTests() }),
     ("showRuleTests", { showRuleTests() }),
+    ("profileTests", { profileTests() }),
+    ("layoutSwitchTests", { layoutSwitchTests() }),
+    ("linkTests", { linkTests() }),
+    ("changelogTests", { changelogTests() }),
+    ("updateInstallerTests", { updateInstallerTests() }),
+    ("opensOnlyShownTests", { opensOnlyShownTests() }),
+    ("numberKeyTests", { numberKeyTests() }),
+    ("profileTriggerTests", { profileTriggerTests() }),
+    ("runningAppChangesTests", { runningAppChangesTests() }),
 ]
 
 /// Suite functions declared in this folder's files: top-level, non-private `func …Tests()`.

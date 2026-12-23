@@ -1,4 +1,5 @@
 import AppKit
+import BarvaneCore
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -7,6 +8,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: StatusItemController?
     private var signalSources: [any DispatchSourceSignal] = []
     private var terminatedBySignal = false
+    /// Links that arrived before Barvane was ready, at a launch by link.
+    private var waitingLinks: [URL] = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         quitOnSignals()
@@ -23,20 +26,52 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem = StatusItemController(controller: controller)
         controller.start()
         // Once the menu bar has laid out the new icon.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in self?.statusItem?.keepIconAtRight() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+            self?.statusItem?.keepIconAtRight()
+            self?.statusItem?.prepare()
+        }
         if let moveFailure { controller.reportMoveFailure(moveFailure) }
+        let links = waitingLinks
+        waitingLinks = []
+        // Once the status item has its place in the menu bar.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in links.forEach { self?.follow($0) } }
         // Show where Barvane lives and what to do first, also after an update that needs
         // the menu bar list before it can hide again. A moment later, so the status item
         // has its place in the menu bar to anchor the panel to.
         if controller.isFirstRun || controller.needsListSetup || controller.resumesSetup {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
-                self?.statusItem?.showPanel()
-                // Straight to macOS's own request; the panel stays behind it as the guide.
-                if let controller = self?.controller, controller.isFirstRun, controller.setupStep == .accessibility {
+                guard let self, !controller.isReady else { return self?.statusItem?.showPanel() ?? () }
+                statusItem?.show(.permissions)
+                // Straight to macOS's own requests; the window stays behind them as the guide.
+                if controller.isFirstRun, controller.setupStep == .accessibility {
                     controller.askForAccessibility()
+                } else if controller.asksForListFile {
+                    controller.chooseListFile()
                 }
             }
         }
+    }
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        guard statusItem != nil else { return waitingLinks += urls }
+        urls.forEach(follow)
+    }
+
+    private func follow(_ url: URL) {
+        guard let command = URLCommand(url) else { return }
+        switch command {
+        case .show: statusItem?.showPanel()
+        case .toggle: statusItem?.togglePanel()
+        case .showAll: controller.showAll()
+        case .hideAgain: controller.isPaused = false
+        case .settings: showSettings()
+        case .about: statusItem?.show(.about)
+        case .updates: statusItem?.show(.updates)
+        case .permissions: statusItem?.show(.permissions)
+        case .profile(let name): controller.useProfile(named: name)
+        }
+        // macOS brings Barvane to the front for a link, also when there is nothing to see.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in self?.statusItem?.leaveIfNothingShows() }
     }
 
     func applicationDidBecomeActive(_ notification: Notification) {

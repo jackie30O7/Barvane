@@ -14,5 +14,5 @@ swift run BarvaneTests
 bash scripts/check-strings.sh
 bash build.sh --release
 # 標籤指向剛編譯的這個 commit
-gh release create "v$VERSION" --target "$(git rev-parse HEAD)" build/Barvane.dmg \
+gh release create "v$VERSION" --target "$(git rev-parse HEAD)" build/Barvane.dmg build/Barvane.zip \
   --title "Barvane $VERSION" --notes "$1"$'\n\n---\n\n'"$2"

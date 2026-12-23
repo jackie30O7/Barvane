@@ -29,7 +29,7 @@ package struct MenuBarScan: Sendable {
     /// not answer in time, so the caller can keep what it knew.
     package let folded: Set<String>?
     /// macOS's own icons in the menu bar (`SystemItems`).
-    package let systemItems: Set<String>
+    package let systemItems: Set<String>?
 }
 
 /// Reads other apps' status items through Accessibility (`AXExtrasMenuBar`).
@@ -60,7 +60,7 @@ package enum MenuBarScanner {
         guard AccessibilityTrust.isTrusted else { return nil }
         let slots = Mutex([[MenuBarItem]](repeating: [], count: apps.count))
         let agentPIDs = Mutex<Set<pid_t>?>(nil)
-        let system = Mutex<Set<String>>([])
+        let system = Mutex<Set<String>?>(nil)
         DispatchQueue.concurrentPerform(iterations: sweepWidth + 1) { lane in
             guard lane < sweepWidth else {
                 let found = agentSlotPIDs()

@@ -56,6 +56,14 @@ final class ShelfController {
     // Derived lists are rebuilt only when their inputs change, never per SwiftUI render.
     private(set) var appEntries: [AppEntry] = []
     private(set) var panelEntries: [PanelEntry] = []
+    /// Always hidden icons that a search finds, after `panelEntries` in the navigator's numbering.
+    private(set) var searchOnlyEntries: [PanelEntry] = []
+
+    func entry(at index: Int) -> PanelEntry? {
+        if panelEntries.indices.contains(index) { return panelEntries[index] }
+        let rest = index - panelEntries.count
+        return searchOnlyEntries.indices.contains(rest) ? searchOnlyEntries[rest] : nil
+    }
     private(set) var hidden: Set<String>
     /// macOS's own icons the user hid (`SystemItems`).
     private(set) var hiddenSystem: Set<String> {
@@ -64,7 +72,17 @@ final class ShelfController {
     private var allHidden: Set<String> { hidden.union(hiddenSystem) }
     private(set) var appOrder: [String]
     private(set) var isScanning = false
-    private(set) var isBusy = false
+    private(set) var isBusy = false {
+        didSet {
+            if !isBusy, oldValue { checkProfileTriggers() }
+            guard !isBusy, let name = waitingProfile else { return }
+            waitingProfile = nil
+            // Once whatever ended the opening has finished.
+            Task { [weak self] in self?.useProfile(named: name) }
+        }
+    }
+    /// A profile asked for by a link while an icon was being opened.
+    @ObservationIgnored private var waitingProfile: String?
 
     struct MenuCopySession {
         enum Phase { case reading, slow, open }
@@ -117,8 +135,22 @@ final class ShelfController {
     /// Called when the shortcut changes, so the status item's tooltip can show it.
     @ObservationIgnored var onHotkeyChange: (() -> Void)?
 
-    var hideNewApps: Bool {
-        didSet { prefs.hideNewApps = hideNewApps }
+    /// Where an app's icon goes the first time it appears.
+    var newAppTier: IconTier {
+        didSet {
+            prefs.hideNewApps = hideNewApps
+            prefs.hideNewAppsAlways = newAppTier == .never
+        }
+    }
+    private var hideNewApps: Bool { newAppTier != .shown }
+
+    /// Searching the bar finds the always hidden icons too.
+    var searchesNeverShown: Bool {
+        didSet {
+            guard searchesNeverShown != oldValue else { return }
+            prefs.searchesNeverShown = searchesNeverShown
+            rebuildEntries()
+        }
     }
 
     /// Hidden apps that are not running also appear in the shelf, greyed out.
@@ -148,9 +180,91 @@ final class ShelfController {
         }
     }
 
+    /// Named layouts to switch between.
+    private(set) var profiles: [Profile] {
+        didSet {
+            guard profiles != oldValue else { return }
+            prefs.profiles = profiles
+            if profiles.map(\.trigger) != oldValue.map(\.trigger) {
+                // From now on, not for how the Mac is already.
+                lastSetup = needsSetup ? readSetup() : nil
+                updateConditionWatches()
+            }
+        }
+    }
+
+    /// The bar shows names under its icons.
+    var showsNames: Bool {
+        didSet {
+            guard showsNames != oldValue else { return }
+            prefs.showsNames = showsNames
+            navigator.columns = PanelMetrics.columns(named: showsNames)
+        }
+    }
+
+    /// Icons shown with Show All Icons hide again by themselves.
+    var hidesAgain: Bool {
+        didSet {
+            guard hidesAgain != oldValue else { return }
+            prefs.hidesAgain = hidesAgain
+            if !hidesAgain { hideAgain?.cancel() }
+        }
+    }
+    static let hideAgainDelay: Duration = .seconds(30)
+    @ObservationIgnored private var hideAgain: Task<Void, Never>?
+
+    /// The pointer is in the menu bar, or a menu is open anywhere.
+    private static var isMenuBarInUse: Bool {
+        let point = NSEvent.mouseLocation
+        if NSScreen.screens.contains(where: { $0.frame.contains(point) && point.y >= $0.visibleFrame.maxY }) {
+            return true
+        }
+        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+        let menu = Int(CGWindowLevelForKey(.popUpMenuWindow))
+        return windows.contains { $0[kCGWindowLayer as String] as? Int == menu }
+    }
+
+    /// Show All Icons, as the user or a link asks for it. Starting with Option held, or a menu
+    /// bar that needs a restart, shows them for as long as it takes instead.
+    func showAll() {
+        isPaused = true
+        hideAgain?.cancel()
+        guard hidesAgain else { return }
+        hideAgain = Task { [weak self] in
+            try? await Task.sleep(for: Self.hideAgainDelay)
+            // Not under the user's hands: an open menu would go with its icon.
+            while !Task.isCancelled, Self.isMenuBarInUse { try? await Task.sleep(for: .seconds(3)) }
+            guard !Task.isCancelled else { return }
+            self?.isPaused = false
+        }
+    }
+
+    /// The bar opens when the pointer rests on the Barvane icon.
+    var opensOnHover: Bool {
+        didSet { if opensOnHover != oldValue { prefs.opensOnHover = opensOnHover } }
+    }
+
+    let updateChecker: UpdateChecker
+
+    private(set) var iconStyle: IconStyle
+    private(set) var iconImage: Data?
+    /// The Barvane icon should look different (set by the status item).
+    @ObservationIgnored var onIconChange: (() -> Void)?
+
     /// Hidden apps the bar leaves out too (`IconTier.never`).
     private(set) var neverShown: Set<String> {
         didSet { if neverShown != oldValue { prefs.neverShown = neverShown } }
+    }
+
+    /// Opens About, Updates or Permissions (set by the status item).
+    @ObservationIgnored var openPage: ((PageWindows.Page) -> Void)?
+    /// The user has answered for the menu bar list (set by the status item).
+    @ObservationIgnored var onListAnswer: (() -> Void)?
+
+    /// For the Permissions window: reads again what may have changed in System Settings.
+    func lookAtPermissions() {
+        if !isTrusted { trustMayHaveChanged() }
+        refreshLoginItem()
     }
 
     /// Opens the settings window (set by the status item).
@@ -184,11 +298,14 @@ final class ShelfController {
 
     /// What the panel shows: the icons that match the search, best first.
     var visibleEntries: [PanelEntry] {
-        navigator.results.compactMap { panelEntries.indices.contains($0) ? panelEntries[$0] : nil }
+        navigator.results.compactMap(entry(at:))
     }
 
     /// Searching and opening an icon only mean something while there are icons.
-    private var hasIconKeys: Bool { isTrusted && !isPaused && !panelEntries.isEmpty }
+    private var hasIconKeys: Bool { isTrusted && !isPaused && canSearch }
+
+    /// There is an icon in the bar, or one that a search would find.
+    var canSearch: Bool { !panelEntries.isEmpty || !searchOnlyEntries.isEmpty }
 
     /// What Tab and the arrows move between, in panel order: what the panel shows and
     /// can press now.
@@ -226,6 +343,8 @@ final class ShelfController {
         case .openSearch:
             navigator.openSearch()
             return .handled
+        case .number(let number):
+            return navigator.open(number: number, isRepeat: isRepeat)
         case .key(let key):
             let effect = navigator.handle(key, isRepeat: isRepeat)
             switch effect {
@@ -315,6 +434,7 @@ final class ShelfController {
     var isPaused = false {
         didSet {
             guard isPaused != oldValue else { return }
+            hideAgain?.cancel()
             if isPaused {
                 switchKeeper.cancel()
                 stallChecks.cancel()
@@ -323,6 +443,7 @@ final class ShelfController {
                 notes.everythingShown()
             }
             apply()
+            if !isPaused { checkProfileTriggers() }
         }
     }
 
@@ -382,6 +503,8 @@ final class ShelfController {
     @ObservationIgnored private var unlisted: Set<String> = []
     @ObservationIgnored private var runningObservation: NSKeyValueObservation?
     @ObservationIgnored private var lastRunning: Set<String> = []
+    @ObservationIgnored private var appChanges = RunningAppChanges()
+    @ObservationIgnored private var hasAgentChanged = false
     /// Never-seen apps waiting for their status-item check, with the time after which
     /// they are dropped.
     @ObservationIgnored private var autoHideCandidates: [String: ContinuousClock.Instant] = [:]
@@ -408,15 +531,22 @@ final class ShelfController {
         store: SystemSwitchPreferences(), prefs: prefs)
     /// macOS's own icons the last scan found in the menu bar.
     @ObservationIgnored private var systemItemsShown: Set<String> = []
+    /// The app whose icon opened nothing while hidden, during this opening.
+    @ObservationIgnored private var failedInPlace: String?
     /// The one of them whose menu is being opened.
     @ObservationIgnored private var systemLoan: String?
     @ObservationIgnored private var conditions = ShowConditions()
-    @ObservationIgnored private lazy var powerWatch = PowerWatch { [weak self] in self?.conditionsMayHaveChanged() }
+    @ObservationIgnored private lazy var powerWatch = PowerWatch { [weak self] in self?.setupMayHaveChanged() }
     @ObservationIgnored private var displayObserver: NSObjectProtocol?
+    @ObservationIgnored private var triggerCheck: Task<Void, Never>?
     /// The list's state as last read: whether Barvane can hide, or which setup step is next.
     private(set) var listStatus: MenuBarSwitches.Status = .noList {
         // Apps sharing a switch fold into one row only while the list can be read.
-        didSet { if (oldValue == .ready) != (listStatus == .ready) { rebuildEntries() } }
+        didSet {
+            guard (oldValue == .ready) != (listStatus == .ready) else { return }
+            rebuildEntries()
+            if listStatus == .ready { checkProfileTriggers() }
+        }
     }
     /// The user picked a file in the Open panel, and Barvane still can't open the list.
     private(set) var listChoiceFailed = false
@@ -459,6 +589,7 @@ final class ShelfController {
     @ObservationIgnored private lazy var shownChecks = StallCheckSchedule { [weak self] keys, generation in
         self?.runShownCheck(keys, generation: generation)
     }
+    @ObservationIgnored private var secondShownLook: Int?
     /// The next stall check also looks for hidden apps still waiting for their entry.
     @ObservationIgnored private var checksUnlisted = false
     /// Quit, logout or Uninstall is under way: nothing hides any more, only the restore runs.
@@ -467,15 +598,23 @@ final class ShelfController {
     @ObservationIgnored private(set) var isPoweringOff = false
     init(prefs: Preferences = Preferences()) {
         self.prefs = prefs
+        updateChecker = UpdateChecker(prefs: prefs)
         isFirstRun = prefs.known.isEmpty
         hidden = prefs.hidden
         hiddenSystem = prefs.hiddenSystemItems
         showsOnExternalDisplay = prefs.showsOnExternalDisplay
         showRules = prefs.showRules
+        profiles = prefs.profiles
+        opensOnHover = prefs.opensOnHover
+        showsNames = prefs.showsNames
+        hidesAgain = prefs.hidesAgain
+        iconStyle = prefs.iconStyle
+        iconImage = prefs.iconImage
         neverShown = prefs.neverShown
         iconless = prefs.iconless
         appOrder = prefs.appOrder
-        hideNewApps = prefs.hideNewApps
+        newAppTier = prefs.hideNewApps ? (prefs.hideNewAppsAlways ? .never : .bar) : .shown
+        searchesNeverShown = prefs.searchesNeverShown
         showsNotRunningApps = prefs.showsNotRunningApps
         hotkey = prefs.hotkey
         ownID = Bundle.main.bundleIdentifier ?? ""
@@ -543,9 +682,11 @@ final class ShelfController {
 
         // KVO on runningApplications, not didLaunchApplicationNotification: the
         // notification is not posted for LSUIElement apps, which most menu bar apps are.
-        runningObservation = NSWorkspace.shared.observe(\.runningApplications, options: []) {
-            @Sendable [weak self] _, _ in
-            DispatchQueue.main.async { self?.scheduleRunningAppsCheck() }
+        runningObservation = NSWorkspace.shared.observe(\.runningApplications, options: [.new, .old]) {
+            @Sendable [weak self] _, change in
+            let started = change.newValue ?? []
+            let ended = change.oldValue ?? []
+            DispatchQueue.main.async { self?.runningAppsChanged(started: started, ended: ended) }
         }
         watchSleepAndSessions()
         // A shortcut another app took meanwhile is kept, so it works again once freed.
@@ -556,6 +697,9 @@ final class ShelfController {
         conditions = readConditions()
         // The launch reconcile: after a crash this is what puts the switches right again.
         switchKeeper.reconcileNow(.launch)
+        navigator.columns = PanelMetrics.columns(named: showsNames)
+        checkProfileTriggers()
+        updateChecker.schedule()
         scanItems()
     }
 
@@ -579,15 +723,24 @@ final class ShelfController {
         ]
         workspaceObservers = events.map { name, trigger in
             center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.switchKeeper.trigger(trigger) }
+                MainActor.assumeIsolated {
+                    self?.switchKeeper.trigger(trigger)
+                    // A display or the power adapter may have changed during sleep.
+                    self?.setupMayHaveChanged()
+                }
             }
         }
-        lastFrontmostID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        let front = NSWorkspace.shared.frontmostApplication
+        lastFrontmostID = front?.bundleIdentifier
+        if front != .current { lastOtherApp = front }
         workspaceObservers.append(
             center.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) {
                 [weak self] note in
-                let id = (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.bundleIdentifier
-                MainActor.assumeIsolated { self?.frontmostChanged(to: id) }
+                let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+                MainActor.assumeIsolated {
+                    if let app, app != .current { self?.lastOtherApp = app }
+                    self?.frontmostChanged(to: app?.bundleIdentifier)
+                }
             })
         workspaceObservers.append(
             center.addObserver(forName: NSWorkspace.willPowerOffNotification, object: nil, queue: .main) {
@@ -603,6 +756,8 @@ final class ShelfController {
     /// the user's.
     private static let settingsGrace: Duration = .seconds(5)
     @ObservationIgnored private var lastFrontmostID: String?
+    /// The app used last besides Barvane; gets the keyboard back after a link.
+    @ObservationIgnored private(set) var lastOtherApp: NSRunningApplication?
     @ObservationIgnored private var settingsLeftAt: ContinuousClock.Instant?
 
     private func frontmostChanged(to id: String?) {
@@ -674,8 +829,15 @@ final class ShelfController {
         guard case .checked(let shown, let missing) = await checkShownOffMain(running) else { return [] }
         switches.confirmShown(shown)
         guard !missing.isEmpty else { return [] }
-        logIconsNotBack(missing.count)
-        return missing
+        // Many icons coming back at once can take longer: a second look before saying so.
+        try? await Task.sleep(for: MenuBarStall.checkDelay)
+        guard
+            case .checked(let late, let gone) = await checkShownOffMain(running.filter { missing.contains($0.key) })
+        else { return [] }
+        switches.confirmShown(late)
+        guard !gone.isEmpty else { return [] }
+        logIconsNotBack(gone.count)
+        return gone
     }
 
     /// At Quit, from the alert's button: the user chose to restart the menu bar.
@@ -719,19 +881,44 @@ final class ShelfController {
     /// Launches come in bursts (a login, System Settings starting its helpers), so
     /// changes are coalesced before acting on them. Exception: a hidden app that just
     /// launched is handled at once, so the wait for its entry starts right away.
-    private func scheduleRunningAppsCheck() {
-        noticeAgentRestart()
-        if !hidden.isEmpty, !runningBundleIDs.subtracting(lastRunning).isDisjoint(with: hidden) {
+    private func runningAppsChanged(started: [NSRunningApplication], ended: [NSRunningApplication]) {
+        let agent = MenuBarAgentWatch.bundleID
+        if (started + ended).contains(where: { $0.bundleIdentifier == agent }) { hasAgentChanged = true }
+        if hasAgentChanged { noticeAgentRestart() }
+        // Another copy has quit: this one takes over at once.
+        if ended.contains(where: { $0.bundleIdentifier == ownID }) {
+            apply()
+            checkProfileTriggers()
+        }
+        for app in started {
+            appChanges.started(
+                .init(object: ObjectIdentifier(app), bundleID: app.bundleIdentifier) {
+                    app.activationPolicy != .prohibited
+                })
+        }
+        for app in ended {
+            appChanges.ended(ObjectIdentifier(app), bundleID: app.bundleIdentifier, known: lastRunning)
+        }
+        let hasHiddenAppStarted = started.contains { app in
+            guard let id = app.bundleIdentifier, hidden.contains(id), !lastRunning.contains(id) else { return false }
+            return app.activationPolicy != .prohibited
+        }
+        if hasHiddenAppStarted {
             runningAppsChanged()
             return
         }
-        guard !runningCheckScheduled else { return }
+        guard !runningCheckScheduled, appChanges.isWaiting || hasAgentChanged else { return }
         runningCheckScheduled = true
         Task { [weak self] in
             try? await Task.sleep(for: Self.launchDebounce)
             guard let self else { return }
             runningCheckScheduled = false
-            runningAppsChanged()
+            if hasAgentChanged {
+                // Its old process may have been listed still at the first look.
+                hasAgentChanged = false
+                noticeAgentRestart()
+            }
+            if appChanges.needsLook(known: lastRunning) { runningAppsChanged() }
         }
     }
 
@@ -908,7 +1095,10 @@ final class ShelfController {
         if isTrusted { Self.announce(String(localized: "Barvane can hide icons now")) }
         // Hiding follows access both ways: icons come back the moment it goes.
         apply()
-        if isTrusted { onTrustGranted?() }
+        if isTrusted {
+            onTrustGranted?()
+            checkProfileTriggers()
+        }
     }
 
     @ObservationIgnored private var isAskingNewProcess = false
@@ -988,6 +1178,7 @@ final class ShelfController {
             // user restarts the menu bar from the panel and uninstalls again.
             isShuttingDown = false
             isPaused = true
+            hideAgain?.cancel()
             menuBarProblem = .notShown(notBack)
             return String(
                 localized:
@@ -1070,21 +1261,23 @@ final class ShelfController {
     /// Brings the list in line with what Barvane wants now, with at most one
     /// write (see `MenuBarSwitches.apply`). Level-triggered: it works from the current
     /// state (hidden, lent, paused, trust), so calling it again is always safe.
-    private func apply(toggle: (id: String, hide: Bool)? = nil) {
-        guard !isShuttingDown else { return }
+    /// Returns false when the change didn't go through.
+    @discardableResult
+    private func apply(toggle: (id: String, hide: Bool)? = nil, replacement: Set<String>? = nil) -> Bool {
+        guard !isShuttingDown else { return false }
         guard !otherCopyRunning else {
             // Read only, so the panel shows the real reason, not a setup step.
             listStatus = switches.refreshStatus()
             if canHide {
                 hidingProblem = String(localized: "Another copy of Barvane is running, so this one doesn’t hide icons.")
             }
-            return
+            return false
         }
         applySystem()
         var next = hidden
         let outcome = switches.reconcile(
             hidden: &next, hiding: wantsHiding, revealed: revealedApps, loan: loan, toggle: toggle,
-            settingsActive: settingsActive)
+            replacement: replacement, settingsActive: settingsActive)
         // A newly listed app or a fresh hide gets another chance after a missed icon.
         let recovered = clearIconless(outcome.covered.union(next.subtracting(hidden)))
         if hidden != next || recovered {
@@ -1111,13 +1304,16 @@ final class ShelfController {
             menuBarProblem = nil
         }
         if !outcome.switchedOff.isEmpty { stallChecks.schedule(outcome.switchedOff) }
-        if !outcome.released.isEmpty { shownChecks.schedule(switches.releasedKeys) }
+        if !outcome.released.isEmpty {
+            shownChecks.schedule(switches.releasedKeys)
+        }
         updateListWatch()
         // A hidden app that runs but isn't listed (at launch, or just hidden) gets the same
         // rechecks as one that just started, so a long wait is reported too.
         if wantsHiding, !newlyUnlisted.isEmpty, !newlyUnlisted.isDisjoint(with: runningBundleIDs) {
             switchKeeper.trigger(.appLaunched)
         }
+        return !outcome.failed
     }
 
     /// Switches back on everything Barvane turned off: Quit, Uninstall. Apps the user
@@ -1156,6 +1352,10 @@ final class ShelfController {
     }
 
     private func applySystem(turnOn: String? = nil) {
+        // The copies share the record; the one that hides keeps it.
+        guard !otherCopyRunning else { return }
+        // The last scan didn't see it, and with its default setting nothing else says it's on.
+        if let turnOn { systemItemsShown.insert(turnOn) }
         let hide = wantsHiding ? hiddenSystem.subtracting(revealed) : []
         letGoSystem(systemSwitches.apply(hide: hide, lent: systemLoan, turnOn: turnOn))
     }
@@ -1176,6 +1376,13 @@ final class ShelfController {
             running: lastRunning.intersection(showRules.compactMap(\.app)))
     }
 
+    /// A display, the power or the wake of the Mac; not apps, which come and go all the time and
+    /// would keep the profiles waiting.
+    private func setupMayHaveChanged() {
+        conditionsMayHaveChanged()
+        if !isShuttingDown { checkProfileTriggers() }
+    }
+
     private func conditionsMayHaveChanged() {
         guard !isShuttingDown else { return }
         let now = readConditions()
@@ -1189,16 +1396,62 @@ final class ShelfController {
 
     /// Watches only what a setting or rule needs: without any, nothing extra runs.
     private func updateConditionWatches() {
-        if showRules.contains(where: { $0.condition == .onBattery }) { powerWatch.start() } else { powerWatch.stop() }
-        if showsOnExternalDisplay, displayObserver == nil {
+        let triggers = profiles.compactMap(\.trigger)
+        let watchesPower =
+            showRules.contains { $0.condition == .onBattery } || triggers.contains { !$0.isAboutDisplay }
+        let watchesDisplay = showsOnExternalDisplay || triggers.contains(where: \.isAboutDisplay)
+        if watchesPower { powerWatch.start() } else { powerWatch.stop() }
+        if watchesDisplay, displayObserver == nil {
             displayObserver = NotificationCenter.default.addObserver(
                 forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
             ) { [weak self] _ in
-                MainActor.assumeIsolated { self?.conditionsMayHaveChanged() }
+                MainActor.assumeIsolated { self?.setupMayHaveChanged() }
             }
-        } else if !showsOnExternalDisplay, let observer = displayObserver {
+        } else if !watchesDisplay, let observer = displayObserver {
             NotificationCenter.default.removeObserver(observer)
             displayObserver = nil
+        }
+    }
+
+    private var needsSetup: Bool { profiles.contains { $0.trigger != nil } }
+
+    private func readSetup() -> ProfileTrigger.MacSetup {
+        .init(hasExternalDisplay: MacState.hasExternalDisplay, isOnBattery: MacState.isOnBattery)
+    }
+
+    private var lastSetup: ProfileTrigger.MacSetup? {
+        get { prefs.lastSetup }
+        set { prefs.lastSetup = newValue }
+    }
+
+    /// Displays come and go several times while a Mac is docked or wakes: looks once it is calm,
+    /// and longer for one that is gone, which may only be slow to wake.
+    ///
+    /// While Barvane can't switch or shows all icons, nothing is decided. The end of that calls
+    /// this again, and then the Mac counts as it is by then.
+    private func checkProfileTriggers() {
+        guard needsSetup else { return }
+        triggerCheck?.cancel()
+        triggerCheck = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1.5))
+            guard let self, !Task.isCancelled else { return }
+            if lastSetup?.hasExternalDisplay == true, !MacState.hasExternalDisplay {
+                try? await Task.sleep(for: .seconds(6))
+            }
+            // A write can fail because macOS writes the list at the same moment.
+            for _ in 0..<3 {
+                guard !Task.isCancelled, needsSetup, canSwitchLayout, !isPaused else { return }
+                let now = readSetup()
+                guard let last = lastSetup else { return lastSetup = now }
+                guard now != last else { return }
+                let profile = ProfileTrigger.profile(in: profiles, from: last, to: now)
+                guard let profile, !isInUse(profile) else { return lastSetup = now }
+                if use(profile.layout) {
+                    logger.info("profile switched by \(profile.trigger?.rawValue ?? "", privacy: .public)")
+                    return lastSetup = now
+                }
+                try? await Task.sleep(for: .seconds(5))
+            }
         }
     }
 
@@ -1234,7 +1487,7 @@ final class ShelfController {
 
     /// Its switch goes on until what it opened has closed.
     private func openSystem(_ item: SystemItem) {
-        guard canLend() else { return }
+        guard !otherCopyRunning, canLend() else { return }
         isBusy = true
         notes.clearReport()
         systemLoan = item.id
@@ -1330,7 +1583,7 @@ final class ShelfController {
 
     /// Puts an app in a row of the settings window, in front of another app or at the end.
     func place(_ bundleID: String, in tier: IconTier, before target: String? = nil) {
-        guard isReady, appEntries.contains(where: { $0.bundleID == bundleID }) else { return }
+        guard isReady, !otherCopyRunning, appEntries.contains(where: { $0.bundleID == bundleID }) else { return }
         let listed = IconTier.order(appEntries.map(\.bundleID), placing: bundleID, before: target)
         let listedSet = Set(listed)
         appOrder = listed + appOrder.filter { !listedSet.contains($0) }
@@ -1355,6 +1608,122 @@ final class ShelfController {
         neverShown.formIntersection(allHidden)
         // A change of `hidden` has rebuilt the rows already.
         if hidden == before { rebuildEntries() }
+    }
+
+    // MARK: - Profiles and the settings file
+
+    /// Where every icon is right now.
+    private var layout: IconLayout {
+        let listed = appEntries.map(\.bundleID)
+        return IconLayout(
+            order: listed + appOrder.filter { !listed.contains($0) }, hidden: allHidden, never: neverShown)
+    }
+
+    func isInUse(_ profile: Profile) -> Bool { profile.layout.matches(hidden: allHidden, never: neverShown) }
+
+    /// Saves the current groups under a name; a profile of that name is replaced.
+    func saveProfile(_ name: String) {
+        let trigger = profiles.first { $0.isNamed(name) }?.trigger
+        guard isReady, let profile = Profile(name: name, layout: layout, trigger: trigger) else { return }
+        profiles = Profile.saving(profile, in: profiles)
+    }
+
+    func setTrigger(_ trigger: ProfileTrigger?, of profile: Profile) {
+        profiles = Profile.setting(trigger, of: profile.name, in: profiles)
+    }
+
+    func removeProfile(_ profile: Profile) { profiles.removeAll { $0 == profile } }
+
+    func useProfile(named name: String) {
+        guard let profile = profiles.first(where: { $0.isNamed(name) }) else { return }
+        guard !isBusy else { return waitingProfile = name }
+        // The user's pick stands for how the Mac is now, also after a change nothing was done about.
+        if use(profile.layout), needsSetup { lastSetup = readSetup() }
+    }
+
+    /// While an icon is being opened its switch is on loan: not now.
+    var canSwitchLayout: Bool { isReady && canHide && !isBusy && !isShuttingDown && !otherCopyRunning }
+
+    /// Switches every icon to its group in `layout`, with one write to the list. Returns false
+    /// when that failed: then every icon is still in its old group.
+    @discardableResult
+    private func use(_ saved: IconLayout) -> Bool {
+        guard canSwitchLayout else { return false }
+        let layout = saved.expanded(groups: switches.groups(of: Set(saved.order)))
+        let next = layout.applied(hidden: allHidden.subtracting([ownID]), never: neverShown)
+        let known = Set(layout.order)
+        let nextSystem = next.hidden.filter { SystemItems.item($0) != nil }
+        let oldNever = neverShown
+        neverShown = next.never
+        guard apply(replacement: next.hidden.subtracting(nextSystem)) else {
+            neverShown = oldNever
+            rebuildEntries()
+            return false
+        }
+        appOrder = layout.order + appOrder.filter { !known.contains($0) }
+        prefs.appOrder = appOrder
+        // An app the layout keeps in the menu bar is not a new app on this Mac.
+        self.known.formUnion(known)
+        prefs.known = self.known
+        let shownSystem = hiddenSystem.subtracting(nextSystem)
+        hiddenSystem = nextSystem
+        neverShown = next.never.intersection(allHidden)
+        applySystem()
+        // As when dragged to the top row: it shows even if it was off before Barvane hid it.
+        for id in shownSystem { applySystem(turnOn: id) }
+        if isPaused { isPaused = false }
+        rebuildEntries()
+        return true
+    }
+
+    var settingsFile: SettingsFile {
+        var file = SettingsFile(layout: layout)
+        file.profiles = profiles
+        file.showRules = showRules
+        file.showsOnExternalDisplay = showsOnExternalDisplay
+        file.hideNewApps = hideNewApps
+        file.hideNewAppsAlways = newAppTier == .never
+        file.searchesNeverShown = searchesNeverShown
+        file.showsNotRunningApps = showsNotRunningApps
+        file.opensOnHover = opensOnHover
+        file.showsNames = showsNames
+        file.hidesAgain = hidesAgain
+        file.iconStyle = iconStyle
+        file.iconImage = iconImage
+        file.hotkey = hotkey
+        return file
+    }
+
+    /// Returns false when nothing was changed.
+    func use(_ file: SettingsFile) -> Bool {
+        guard use(file.layout) else { return false }
+        profiles = file.profiles
+        showRules = file.showRules
+        showsOnExternalDisplay = file.showsOnExternalDisplay
+        newAppTier = file.hideNewApps ? (file.hideNewAppsAlways ? .never : .bar) : .shown
+        searchesNeverShown = file.searchesNeverShown
+        showsNotRunningApps = file.showsNotRunningApps
+        opensOnHover = file.opensOnHover
+        showsNames = file.showsNames
+        hidesAgain = file.hidesAgain
+        setIcon(file.iconStyle, image: file.iconImage)
+        setHotkey(file.hotkey)
+        return true
+    }
+
+    // MARK: - The Barvane icon
+
+    /// - Parameter image: a new picture for `.custom`; nil keeps the one there is.
+    func setIcon(_ style: IconStyle, image: Data? = nil) {
+        if let image {
+            iconImage = image
+            prefs.iconImage = image
+        }
+        // Without a picture that can be drawn there would be no icon to click.
+        let style = style == .custom && style.image(custom: iconImage) == nil ? .vane : style
+        iconStyle = style
+        prefs.iconStyle = style
+        onIconChange?()
     }
 
     /// The left edges of Barvane's icon and of the other apps' icons that show in the menu
@@ -1425,8 +1794,10 @@ final class ShelfController {
         let toHide = owners.intersection(autoHideCandidates.keys).subtracting(hidden)
         for id in owners { autoHideCandidates[id] = nil }
         guard hideNewApps, !toHide.isEmpty else { return }
-        hidden.formUnion(toHide.flatMap { switches.group($0) })
+        let groups = toHide.reduce(into: Set<String>()) { $0.formUnion(switches.group($1)) }
+        hidden.formUnion(groups)
         prefs.hidden = hidden
+        if newAppTier == .never { neverShown.formUnion(groups) }
         notes.postNewlyHidden(Dictionary(uniqueKeysWithValues: toHide.map { ($0, Self.appName($0)) }))
         rebuildEntries()
         apply()
@@ -1460,7 +1831,7 @@ final class ShelfController {
             apply()
             listChoiceFailed = listStatus == .needsAccess
             logger.info("list access given, works: \(!self.listChoiceFailed, privacy: .public)")
-            openSettings?()
+            onListAnswer?()
         }
     }
 
@@ -1589,6 +1960,12 @@ final class ShelfController {
             case .checked(let shown, let absent) = verdict
         else { return }
         switches.confirmShown(shown)
+        // Many icons coming back at once can take longer: a second look before saying so.
+        if !absent.isEmpty, generation != secondShownLook {
+            shownChecks.schedule(absent)
+            secondShownLook = shownChecks.generation
+            return updateMissingIcons()
+        }
         updateMissingIcons(adding: absent)
     }
 
@@ -1732,6 +2109,8 @@ final class ShelfController {
         let isLeftOut = { [neverShown] (id: String) in
             neverShown.contains(id) || rows[id].map(neverShown.contains) == true
         }
+        // What the bar leaves out, a search may still find.
+        let isWanted = { [searchesNeverShown] (id: String) in searchesNeverShown || !isLeftOut(id) }
         let ranks = Allowlist.appRanks(order: appOrder, rows: rows)
         let unranked = appOrder.count
         let rank = { (bundleID: String) in ranks[bundleID] ?? unranked }
@@ -1750,14 +2129,14 @@ final class ShelfController {
         // The offset keeps the sort stable, so several icons of one app stay in their
         // menu bar order; apps that are not running follow their settings order.
         var ranked: [(key: (Int, Int), entry: PanelEntry)] = items.enumerated()
-            .filter { hidden.contains($0.element.bundleID) && !isLeftOut($0.element.bundleID) }
+            .filter { hidden.contains($0.element.bundleID) && isWanted($0.element.bundleID) }
             .map { offset, item in
                 let app = AppEntry(info[item.pid], bundleID: item.bundleID)
                 let title = item.label.map { $0 == app.name ? app.name : "\(app.name) — \($0)" } ?? app.name
                 let entry = PanelEntry(bundleID: item.bundleID, item: item, title: title, icon: app.icon)
                 return ((rank(item.bundleID), offset), entry)
             }
-        for item in SystemItems.all where hiddenSystem.contains(item.id) && !neverShown.contains(item.id) {
+        for item in SystemItems.all where hiddenSystem.contains(item.id) && isWanted(item.id) {
             let entry = PanelEntry(bundleID: item.id, item: nil, title: item.name, icon: item.icon, system: item)
             ranked.append(((rank(item.id), items.count), entry))
         }
@@ -1768,7 +2147,7 @@ final class ShelfController {
             candidates
             .filter { app in
                 app.bundleIdentifier.map {
-                    !isLeftOut($0)
+                    isWanted($0)
                         && Allowlist.needsUnscannedEntry(
                             bundleID: $0, scanned: scanned, hidden: hidden, iconless: iconless, ownBundleID: ownID,
                             rows: rows)
@@ -1783,15 +2162,18 @@ final class ShelfController {
             ranked.append(((rank(bundleID), items.count + offset), entry))
         }
         if showsNotRunningApps {
-            for (offset, app) in appEntries.enumerated() where !app.isRunning && !isLeftOut(app.bundleID) {
+            for (offset, app) in appEntries.enumerated() where !app.isRunning && isWanted(app.bundleID) {
                 let entry = PanelEntry(
                     bundleID: app.bundleID, item: nil, title: String(localized: "\(app.name) — not running"),
                     icon: app.icon)
                 ranked.append(((rank(app.bundleID), items.count + offset), entry))
             }
         }
-        panelEntries = ranked.sorted { $0.key < $1.key }.map(\.entry)
-        navigator.update(titles: panelEntries.map(\.title))
+        let listedEntries = ranked.sorted { $0.key < $1.key }.map(\.entry)
+        panelEntries = listedEntries.filter { !isLeftOut($0.bundleID) }
+        searchOnlyEntries = listedEntries.filter { isLeftOut($0.bundleID) }
+        navigator.update(
+            titles: (panelEntries + searchOnlyEntries).map(\.title), searchOnly: searchOnlyEntries.count)
     }
 
     /// Apps that share one switch get one row, named after the app whose entry it is: its
@@ -2002,6 +2384,10 @@ final class ShelfController {
     /// menus and popovers without drawing the icon. One that showed nothing is lent its switch.
     private func openWithoutCopy(_ item: MenuBarItem) {
         guard canLend() else { return }
+        if prefs.opensOnlyShown(item.bundleID, version: AppIdentity.version(pid: item.pid)) {
+            logger.info("menu of \(item.bundleID, privacy: .public): opens only while shown, lending")
+            return lendAndClick(item, secondary: false)
+        }
         isBusy = true
         notes.clearReport()
         presser.pressInPlace(item) { [weak self] outcome in
@@ -2015,6 +2401,7 @@ final class ShelfController {
                 )
             case .nothingShown(let snapshot):
                 logger.info("menu of \(item.bundleID, privacy: .public): nothing shown in place, lending")
+                failedInPlace = item.bundleID
                 lendAndClick(item, secondary: false, after: snapshot)
             case .gone:
                 rebuildEntries()
@@ -2066,6 +2453,15 @@ final class ShelfController {
     private func finishOpen(_ item: MenuBarItem, _ outcome: PressOutcome, secondary: Bool) {
         guard outcome == .notDrawn, AppIdentity.isRunning(item.bundleID, pid: item.pid) else {
             endLoan()
+            let hadFailedInPlace = failedInPlace == item.bundleID
+            failedInPlace = nil
+            switch outcome {
+            case .finished where hadFailedInPlace && !secondary:
+                prefs.setOpensOnlyShown(item.bundleID, version: AppIdentity.version(pid: item.pid))
+            case .noResponse where !secondary:
+                prefs.setOpensOnlyShown(item.bundleID, version: nil)
+            default: break
+            }
             switch outcome {
             case .finished(let method):
                 // A right click says nothing about how a left click opens this app.

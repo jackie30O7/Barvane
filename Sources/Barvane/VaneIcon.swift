@@ -1,22 +1,31 @@
 import AppKit
 
-/// Barvane's menu bar icon: a bar with a vane (an arrow) under it. The vane points down
+/// Barvane's menu bar icon: the style the user picked, or by default a bar with a vane (an arrow) under it. The vane points down
 /// while the panel is open and to the side while it is closed. A template image, so macOS
 /// colours it for light and dark menu bars. No animation and no timer.
 @MainActor
 final class VaneIcon {
     private weak var button: NSStatusBarButton?
+    private var picked: NSImage?
+    private var isOpen = false
 
-    init(button: NSStatusBarButton) {
+    init(button: NSStatusBarButton, picked: NSImage?) {
         self.button = button
+        self.picked = picked
         face(false)
     }
 
-    func face(_ isOpen: Bool) {
-        button?.image = isOpen ? Self.open : Self.closed
+    func pick(_ image: NSImage?) {
+        picked = image
+        face(isOpen)
     }
 
-    private static let closed = image(isOpen: false)
+    func face(_ isOpen: Bool) {
+        self.isOpen = isOpen
+        button?.image = picked ?? (isOpen ? Self.open : Self.closed)
+    }
+
+    static let closed = image(isOpen: false)
     private static let open = image(isOpen: true)
 
     private static func image(isOpen: Bool) -> NSImage {

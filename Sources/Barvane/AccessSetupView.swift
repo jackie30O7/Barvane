@@ -5,6 +5,7 @@ struct AccessSetupView: View {
     let setup: AccessSetup
     let advance: () -> Void
     let cancel: () -> Void
+    var showsPrivacy = true
 
     private var failed: Bool { setup.phase == .failed }
 
@@ -26,7 +27,7 @@ struct AccessSetupView: View {
                     Text("Turn on the switch next to **Barvane**.")
                 }
             }
-            PrivacyNote()
+            if showsPrivacy { PrivacyNote() }
             footer
         }
         .font(.system(size: 12))

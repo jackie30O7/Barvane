@@ -63,6 +63,10 @@ final class ScriptedEnvironment: PressEnvironment {
     /// The `wasFrontmost` each look was given.
     private(set) var shownFrontmost: [Bool] = []
 
+    /// The item's text once it has been pressed.
+    var textAfterPress = ["Off"]
+    func itemText(_ item: MenuBarItem) -> [String] { inPlacePresses == 0 ? ["Off"] : textAfterPress }
+
     func pressInPlace(_ item: MenuBarItem) -> (success: Bool, elapsed: TimeInterval) {
         inPlacePresses += 1
         return inPlaceResult
@@ -363,6 +367,12 @@ func presserTests() {
         check(ItemPresser.runInPlace(item, env: env) == .opened, "a press that blocked tracked a menu: opened")
         check(env.shownTimeouts == [0.1], "after a blocked press only a quick look")
         check(env.inPlacePresses == 1, "never pressed twice")
+    }
+    do {
+        let env = ScriptedEnvironment()
+        env.textAfterPress = ["On"]
+        check(ItemPresser.runInPlace(item, env: env) == .opened, "the icon says it switched: no second press")
+        check(env.inPlacePresses == 1, "pressed once")
     }
     do {
         let env = ScriptedEnvironment()

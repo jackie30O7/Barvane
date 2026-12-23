@@ -14,8 +14,11 @@ extension MenuBarScanner {
     }
 
     /// macOS's own icons in the menu bar now. `slots`: the processes with a place in it.
-    package static func systemItems(slots: Set<pid_t>?, appPIDs: [String: pid_t]) -> Set<String> {
-        var found = Set(agentExtras().map(\.id).filter { SystemItems.item($0) != nil })
+    /// Nil when MenuBarAgent doesn't answer: it always draws the clock at least.
+    package static func systemItems(slots: Set<pid_t>?, appPIDs: [String: pid_t]) -> Set<String>? {
+        let extras = agentExtras()
+        guard !extras.isEmpty else { return nil }
+        var found = Set(extras.map(\.id).filter { SystemItems.item($0) != nil })
         for (id, pid) in appPIDs where slots?.contains(pid) == true { found.insert(id) }
         return found
     }
@@ -48,11 +51,16 @@ extension ItemPresser {
             {
                 if settle.read(frame) {
                     let before = windowIDs(of: owner)
+                    // Like an app's icon: a slow answer is not a refusal, and one that took long
+                    // may have been open all that time.
+                    AXUIElementSetMessagingTimeout(element, pressMessagingTimeout)
+                    let started = Date()
                     guard AXUIElementPerformAction(element, kAXPressAction as CFString) == .success else {
                         return .noResponse
                     }
+                    let wasOpen = Date().timeIntervalSince(started) > openTimeout
                     let opened = waitForMenuWindows(of: owner, anchor: frame, excluding: before, timeout: openTimeout)
-                    guard !opened.isEmpty else { return .noResponse }
+                    guard !opened.isEmpty else { return wasOpen ? .finished(.accessibility) : .noResponse }
                     waitUntilClosed(opened, pid: owner)
                     return .finished(.accessibility)
                 }

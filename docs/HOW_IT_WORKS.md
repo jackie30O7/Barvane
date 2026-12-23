@@ -99,6 +99,24 @@ Search matches the names in the panel, ignoring case and accents: prefix first, 
 
 The search field is an ordinary macOS text field, so typing works in every language: input methods compose (Japanese, Chinese, Korean), dead keys put accents on letters, and ⌥ letters type. The panel handles the arrows, Return, Tab and Escape. Space presses the focused row or inserts a space at the caret in a nonempty search. During composition the input method gets these keys first.
 
+## Profiles, files and links
+
+A profile keeps the group of every icon Barvane knew when it was saved. Switching is one write to the list; icons that came later stay where they are. If the write fails, the old groups stay whole. An exported file holds the same groups plus profiles, conditions and options as JSON. It leaves out permissions, the record of switches and opening at login, and everything in it is checked on import.
+
+A profile can be switched to by a change of display or power. It happens once, as the Mac changes, so another profile picked afterwards stays. Barvane looks 1.5 s after the last change, since displays come and go several times while a Mac is docked, and 6 s later for a display that is gone, which may only be slow to wake. While all icons are showing, or an icon is being opened, it waits. It remembers what it saw, so a change while it wasn't running counts at the next launch. If display and power change together, the display decides.
+
+Any website can open a `barvane://` link (browsers ask first), so links can only open windows, show or hide the icons for now, and switch to a saved profile.
+
+## Hovering
+
+A tracking area on the Barvane icon reports when the pointer enters. After 250 ms the bar opens as it does for a click, ready for typing. Until a key is pressed, Barvane looks at the pointer every 150 ms, closes the bar once the pointer has been away for 600 ms, and gives the keyboard back to the app in use. With the option off, or the bar closed, nothing runs.
+
+## Updates
+
+Barvane asks GitHub when **Check for Updates…** is chosen, or once a day if that is turned on (`NSBackgroundActivityScheduler`; the result only changes the menu item). It reads the version from the address of the latest release page and the changes from that version's `CHANGELOG.md`. It sends no identifiers.
+
+**Install and Relaunch** downloads `Barvane.zip` of that release and unpacks it next to the installed app. Before anything is replaced, the new copy must have the same bundle ID, the announced version, be newer, be intact, and meet the installed copy's designated requirement, which means the same signing certificate. That also keeps the permissions. Then it takes the old copy's place, Barvane quits (every icon comes back), and the new version starts. A copy signed ad hoc accepts no update; download it from GitHub instead.
+
 ## Running from /Applications
 
 Barvane hides nothing unless it runs from `/Applications`; a copy opened anywhere else moves itself there and starts again. One copy owns the switches and their record: while another Barvane runs, this one hides nothing and says so, and Uninstall waits until the other copy quits. A copy that can't hide still switches back on what Barvane switched off (at launch, on an Option-held launch and at Quit), unless the copy in `/Applications` is running: that one keeps the record.

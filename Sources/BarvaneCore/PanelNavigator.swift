@@ -85,6 +85,8 @@ package struct PanelNavigator: Equatable, Sendable {
 
     /// The titles of every icon in the panel, in panel order.
     package private(set) var titles: [String]
+    /// The titles shown without a search; the rest only a search finds.
+    private var gridCount: Int
     package private(set) var query = ""
     /// Marked text stays in the field and out of the query until committed.
     package private(set) var isComposing = false
@@ -120,6 +122,7 @@ package struct PanelNavigator: Equatable, Sendable {
     package init(titles: [String] = [], columns: Int = 1) {
         self.titles = titles
         self.columns = max(1, columns)
+        gridCount = titles.count
         results = Array(titles.indices)
     }
 
@@ -172,7 +175,9 @@ package struct PanelNavigator: Equatable, Sendable {
 
     /// The panel's icons changed (an app quit, a scan finished): keep the query and,
     /// if it is still there, the selected icon.
-    package mutating func update(titles newTitles: [String]) {
+    /// - Parameter searchOnly: how many of the last titles only a search finds.
+    package mutating func update(titles newTitles: [String], searchOnly: Int = 0) {
+        gridCount = max(0, newTitles.count - searchOnly)
         let selectedTitle = selectedIndex.map { titles[$0] }
         titles = newTitles
         refilter(keeping: selectedTitle)
@@ -187,7 +192,13 @@ package struct PanelNavigator: Equatable, Sendable {
         focus = nil
         lostFocus = false
         clearRow()
-        results = Array(titles.indices)
+        results = Array(0..<gridCount)
+    }
+
+    /// ⌘1 to ⌘9: that icon as the panel shows them now, while searching the matches.
+    package func open(number: Int, isRepeat: Bool = false) -> Effect {
+        guard results.indices.contains(number - 1), !isComposing, !isRepeat else { return .handled }
+        return .open(results[number - 1])
     }
 
     /// ⌘F or the shortcut: show the search field without typing anything yet.
@@ -539,7 +550,7 @@ package struct PanelNavigator: Equatable, Sendable {
     }
 
     private mutating func refilter(keeping title: String?) {
-        results = PanelSearch.matches(query, in: titles)
+        results = isSearching ? PanelSearch.matches(query, in: titles) : Array(0..<gridCount)
         if let title, let position = results.firstIndex(where: { titles[$0] == title }) {
             selection = position
         } else if isSearching {
@@ -557,6 +568,8 @@ package enum PanelKeyRoute: Equatable, Sendable {
     case key(PanelNavigator.Key)
     /// ⌘F.
     case openSearch
+    /// ⌘1 to ⌘9: opens that icon.
+    case number(Int)
     /// Typing, dead keys and Edit menu shortcuts go to AppKit.
     case textInput
     /// Not the panel's: menus, other shortcuts, keys with no meaning here.
@@ -577,6 +590,8 @@ package enum PanelKeyRoute: Equatable, Sendable {
         if modifiers.contains(.command) {
             switch keyCode {
             case 3 where modifiers == [.command]: self = .openSearch
+            case _ where modifiers == [.command] && Self.digits[keyCode] != nil:
+                self = .number(Self.digits[keyCode] ?? 1)
             // V, C, X, A, Z; ⇧⌘Z redoes.
             case _ where modifiers == [.command] && [9, 8, 7, 0, 6].contains(keyCode): self = .textInput
             case 6 where modifiers == [.command, .shift]: self = .textInput
@@ -611,6 +626,9 @@ package enum PanelKeyRoute: Equatable, Sendable {
         default: self = .passThrough
         }
     }
+
+    /// The number row by position, so it works where the digits need Shift (French), too.
+    private static let digits: [UInt16: Int] = [18: 1, 19: 2, 20: 3, 21: 4, 23: 5, 22: 6, 26: 7, 28: 8, 25: 9]
 
     /// What a key means with no ⌘, ⌥ or ⌃ held.
     private static func plain(keyCode: UInt16, characters: String, shift: Bool) -> PanelKeyRoute {
@@ -657,10 +675,16 @@ package enum PanelMetrics {
     /// Icons a row: one long bar, which only wraps when a small display couldn't hold it.
     package static let columns = 24
 
+    /// With names under the icons: wider cells, and as many as fit the same bar.
+    package static let namedCell: CGFloat = 76
+    package static let namedColumns = 10
+
+    package static func columns(named: Bool) -> Int { named ? namedColumns : columns }
+
     /// The bar's width with this many icons, insets and gear included.
-    package static func barWidth(icons: Int) -> CGFloat {
-        let shown = CGFloat(min(max(icons, 1), columns))
-        return shown * cell + (shown - 1) * spacing + gearSpacing + gearWidth + 2 * padding
+    package static func barWidth(icons: Int, named: Bool = false) -> CGFloat {
+        let shown = CGFloat(min(max(icons, 1), columns(named: named)))
+        return shown * (named ? namedCell : cell) + (shown - 1) * spacing + gearSpacing + gearWidth + 2 * padding
     }
 }
 

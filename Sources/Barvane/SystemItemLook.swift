@@ -26,7 +26,17 @@ extension SystemItem {
 
     /// The symbol in white on grey, like the pages of System Settings, so it reads as an icon
     /// next to the apps' own.
-    var icon: NSImage {
+    @MainActor var icon: NSImage {
+        if let icon = Self.icons[id] { return icon }
+        let icon = drawnIcon
+        Self.icons[id] = icon
+        return icon
+    }
+
+    /// The bar and the settings ask again with every change of their lists.
+    @MainActor private static var icons: [String: NSImage] = [:]
+
+    private var drawnIcon: NSImage {
         let side: CGFloat = 64
         let symbol = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
             .withSymbolConfiguration(

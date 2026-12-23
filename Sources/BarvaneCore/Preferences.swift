@@ -11,6 +11,7 @@ package final class Preferences {
         package static let known = "knownBundleIDs"
         package static let hideNewApps = "hideNewApps"
         package static let preferredMethods = "preferredPressMethods"
+        package static let opensOnlyShown = "opensOnlyShown"
         package static let appOrder = "appOrder"
         package static let showsNotRunningApps = "showsNotRunningApps"
         package static let iconless = "iconlessBundleIDs"
@@ -24,6 +25,16 @@ package final class Preferences {
         package static let systemSwitchRecords = "systemSwitchRecords"
         package static let showsOnExternalDisplay = "showsOnExternalDisplay"
         package static let showRules = "showRules"
+        package static let profiles = "profiles"
+        package static let opensOnHover = "opensOnHover"
+        package static let hideNewAppsAlways = "hideNewAppsAlways"
+        package static let searchesNeverShown = "searchesNeverShown"
+        package static let checksForUpdates = "checksForUpdates"
+        package static let showsNames = "showsNames"
+        package static let hidesAgain = "hidesAgain"
+        package static let lastSetup = "lastDisplayAndPower"
+        package static let iconStyle = "iconStyle"
+        package static let iconImage = "iconImage"
     }
 
     /// Upper bounds so a corrupted or hand-edited plist cannot blow up memory or the
@@ -84,13 +95,81 @@ package final class Preferences {
 
     /// None by default. Rules that can't be read are left out.
     package var showRules: [ShowRule] {
-        get {
-            var seen: Set<ShowRule> = []
-            return (defaults.array(forKey: Key.showRules) ?? []).prefix(Self.maxEntries)
-                .compactMap { ($0 as? [String: String]).flatMap(ShowRule.init(plist:)) }
-                .filter { seen.insert($0).inserted }
-        }
+        get { ShowRule.list(plist: defaults.array(forKey: Key.showRules)) }
         set { defaults.set(newValue.map(\.plist), forKey: Key.showRules) }
+    }
+
+    package var profiles: [Profile] {
+        get { Profile.list(plist: defaults.array(forKey: Key.profiles)) }
+        set { defaults.set(newValue.map(\.plist), forKey: Key.profiles) }
+    }
+
+    /// The bar opens when the pointer rests on the Barvane icon. Off by default.
+    package var opensOnHover: Bool {
+        get { defaults.bool(forKey: Key.opensOnHover) }
+        set { defaults.set(newValue, forKey: Key.opensOnHover) }
+    }
+
+    /// Looks for a new version once a day. Off by default.
+    package var checksForUpdates: Bool {
+        get { defaults.bool(forKey: Key.checksForUpdates) }
+        set { defaults.set(newValue, forKey: Key.checksForUpdates) }
+    }
+
+    /// With `hideNewApps`: new apps go to the always hidden ones instead of the bar.
+    package var hideNewAppsAlways: Bool {
+        get { defaults.bool(forKey: Key.hideNewAppsAlways) }
+        set { defaults.set(newValue, forKey: Key.hideNewAppsAlways) }
+    }
+
+    /// Searching the bar finds the always hidden icons too. Off by default.
+    package var searchesNeverShown: Bool {
+        get { defaults.bool(forKey: Key.searchesNeverShown) }
+        set { defaults.set(newValue, forKey: Key.searchesNeverShown) }
+    }
+
+    /// The bar shows each app's name under its icon. Off by default.
+    package var showsNames: Bool {
+        get { defaults.bool(forKey: Key.showsNames) }
+        set { defaults.set(newValue, forKey: Key.showsNames) }
+    }
+
+    /// Showing all icons ends by itself after a while. Off by default.
+    package var hidesAgain: Bool {
+        get { defaults.bool(forKey: Key.hidesAgain) }
+        set { defaults.set(newValue, forKey: Key.hidesAgain) }
+    }
+
+    /// What the profiles' triggers saw last; nil while no profile has one.
+    package var lastSetup: ProfileTrigger.MacSetup? {
+        get {
+            guard let saved = defaults.dictionary(forKey: Key.lastSetup) as? [String: Bool],
+                let display = saved["externalDisplay"], let battery = saved["battery"]
+            else { return nil }
+            return .init(hasExternalDisplay: display, isOnBattery: battery)
+        }
+        set {
+            guard let newValue else { return defaults.removeObject(forKey: Key.lastSetup) }
+            defaults.set(
+                ["externalDisplay": newValue.hasExternalDisplay, "battery": newValue.isOnBattery],
+                forKey: Key.lastSetup)
+        }
+    }
+
+    package var iconStyle: IconStyle {
+        get { defaults.string(forKey: Key.iconStyle).flatMap(IconStyle.init(rawValue:)) ?? .vane }
+        set { defaults.set(newValue.rawValue, forKey: Key.iconStyle) }
+    }
+
+    /// The user's own icon, as a small PNG.
+    package var iconImage: Data? {
+        get { defaults.data(forKey: Key.iconImage) }
+        set {
+            guard let newValue, newValue.count <= IconStyle.maxImageBytes else {
+                return defaults.removeObject(forKey: Key.iconImage)
+            }
+            defaults.set(newValue, forKey: Key.iconImage)
+        }
     }
 
     /// Barvane has asked for the menu bar list by itself once; after that only a click does.
@@ -216,6 +295,22 @@ package final class Preferences {
         map[bundleID] = method.rawValue
         if map.count > Self.maxEntries { map = [bundleID: method.rawValue] }
         defaults.set(map, forKey: Key.preferredMethods)
+    }
+
+    /// Apps whose icon opened nothing while hidden, but did once shown: from then on it is shown
+    /// at once, which saves about a second. Holds for the app's version that was tried.
+    package func opensOnlyShown(_ bundleID: String, version: String) -> Bool {
+        (defaults.dictionary(forKey: Key.opensOnlyShown)?[bundleID] as? String) == version
+    }
+
+    /// - Parameter version: nil forgets the app.
+    package func setOpensOnlyShown(_ bundleID: String, version: String?) {
+        guard Self.isValidBundleID(bundleID) else { return }
+        var map = defaults.dictionary(forKey: Key.opensOnlyShown) as? [String: String] ?? [:]
+        guard map[bundleID] != version else { return }
+        map[bundleID] = version
+        if map.count > Self.maxEntries { map = [:] }
+        defaults.set(map, forKey: Key.opensOnlyShown)
     }
 
     // MARK: - Storage

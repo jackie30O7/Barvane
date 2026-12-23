@@ -15,12 +15,21 @@ Barvane 是 macOS 27 的選單列圖示管理工具，把 App 和系統圖示分
 - 連接外接螢幕時，讓長條中的圖示顯示在選單列（可選）
 - 使用電池電力或指定的 App 打開時，自動顯示某個隱藏的圖示（可選）
 - 從長條打開圖示的選單
-- 打開長條後直接打字搜尋，按 Return 打開
+- 打開長條後直接打字搜尋，按 Return 打開；也可以讓搜尋包含永久隱藏的圖示
+- 按 ⌘1 到 ⌘9，打開長條中前九個圖示之一
+- 選擇新安裝的 App 圖示要放在哪一層
 - Barvane 圖示固定在控制中心旁邊，不會被 macOS 收起來
+- 把目前的分層存成設定檔，手動切換，或在接上、拔掉螢幕或電源時自動切換
+- 在長條中顯示 App 名稱（可選）
+- 「顯示所有圖示」30 秒後自動重新隱藏（可選）
+- 滑鼠停在 Barvane 圖示上就打開長條（可選）
+- 更換 Barvane 圖示的樣式，或使用自己的圖片
+- 把所有設定輸出成檔案，或從檔案輸入
+- 用 `barvane://` 網址，從「捷徑」、指令稿或啟動器控制 Barvane
 - 可自訂全域快速鍵
 - 支援 20 種語言，跟隨 macOS 的語言設定
 
-Barvane 不連網，也不錄製螢幕。「登入時打開」和「自動隱藏新的 App」預設關閉。
+Barvane 不錄製螢幕。只有檢查和下載新版本時才會連線到 GitHub：按下「檢查更新…」時，或你打開「每天檢查一次」之後。「登入時打開」和「自動隱藏新的 App」預設關閉。
 
 ## 系統需求
 
@@ -35,11 +44,11 @@ Barvane 不連網，也不錄製螢幕。「登入時打開」和「自動隱藏
 2. 開啟磁碟映像檔，將 Barvane 拖曳到「應用程式」。
 3. 開啟 Barvane。本程式使用自簽憑證且未經 Apple 公證，因此 macOS 會阻擋首次開啟。請到 **系統設定 > 隱私權與安全性**，按 **強制打開**。
 
-Barvane 必須放在 `/Applications` 或其子檔案夾。Barvane 不會檢查更新，新版本請見[發佈頁面](https://github.com/jackie30O7/Barvane/releases)。
+Barvane 必須放在 `/Applications` 或其子檔案夾。更新時，右鍵點 Barvane 圖示，選「檢查更新…」就能安裝；新版本的簽章必須和你手上這一份相同才會安裝。也可以到[發佈頁面](https://github.com/jackie30O7/Barvane/releases)。
 
 ### 權限
 
-第一次打開時，Barvane 會自動索取以下兩項：
+第一次打開時，權限視窗會列出以下兩項並依序索取。之後可以從 Barvane 圖示的選單選「權限…」再次打開。
 
 | 權限 | 用途 |
 |---|---|
@@ -51,6 +60,20 @@ Barvane 必須放在 `/Applications` 或其子檔案夾。Barvane 不會檢查�
 - 點 Barvane 圖示，打開長條。
 - 右鍵點圖示，選「設定⋯」，為 App 分層。
 - 結束 Barvane，所有隱藏的圖示都會恢復。
+
+### 網址指令
+
+在「捷徑」App 使用「打開 URL」動作；在指令稿中使用 `open "barvane://show"`。
+
+| 網址 | 作用 |
+|---|---|
+| `barvane://show` | 打開長條 |
+| `barvane://toggle` | 打開或關閉長條 |
+| `barvane://show-all` | 暫時顯示所有圖示 |
+| `barvane://hide-again` | 重新隱藏圖示 |
+| `barvane://settings` | 打開設定視窗 |
+| `barvane://permissions`、`barvane://updates`、`barvane://about` | 打開對應的視窗 |
+| `barvane://profile?name=Work` | 切換到名為「Work」的設定檔 |
 
 ## 已知限制
 

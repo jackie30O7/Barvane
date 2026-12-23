@@ -33,6 +33,14 @@ package struct ShowRule: Hashable, Sendable, Identifiable {
         }
     }
 
+    /// Rules that can't be read are left out, and each one counts once.
+    static func list(plist: Any?) -> [ShowRule] {
+        var seen: Set<ShowRule> = []
+        return (plist as? [Any] ?? []).prefix(Preferences.maxEntries)
+            .compactMap { ($0 as? [String: String]).flatMap(ShowRule.init(plist:)) }
+            .filter { seen.insert($0).inserted }
+    }
+
     var plist: [String: String] {
         switch condition {
         case .onBattery: ["item": item, "power": "battery"]

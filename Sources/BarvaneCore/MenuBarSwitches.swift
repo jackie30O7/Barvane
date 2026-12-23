@@ -86,17 +86,24 @@ package final class MenuBarSwitches {
 
     // MARK: - Reconcile
 
-    /// `revealed` are hidden apps shown for now; they stay hidden apps.
+    /// `revealed` are hidden apps shown for now; they stay hidden apps. `replacement` is a whole
+    /// new set of hidden apps, from a profile or a file.
     ///
     /// Save a hide before switching off. Commit a show only after a successful
     /// reconcile so a failed write leaves the original row available for a retry.
     package func reconcile(
         hidden: inout Set<String>, hiding: Bool, revealed: Set<String> = [],
         loan: (target: String, group: Set<String>)?,
-        toggle: (id: String, hide: Bool)? = nil, settingsActive: Bool
+        toggle: (id: String, hide: Bool)? = nil, replacement: Set<String>? = nil, settingsActive: Bool
     ) -> Outcome {
         var requested = hidden
         var forceOn: Set<String> = []
+        if let replacement {
+            requested = Set(replacement.filter(canGroup).flatMap(group))
+            forceOn = hidden.subtracting(requested)
+            // What is still off stays recorded until it is back on.
+            prefs.hidden = hidden.union(requested)
+        }
         if let toggle {
             let apps = group(toggle.id)
             if toggle.hide {
@@ -115,12 +122,15 @@ package final class MenuBarSwitches {
             hide: wanted, intent: requested, forceOn: forceOn,
             lend: loan.map { [$0.target] } ?? [], settingsActive: settingsActive)
         var next = outcome.failed && !forceOn.isEmpty ? hidden : requested
-        next.formUnion(outcome.covered.filter(canGroup))
-        next.subtract(outcome.letGo)
-        if next != hidden {
-            hidden = next
-            if next != prefs.hidden { prefs.hidden = next }
+        if outcome.failed, replacement != nil {
+            // Never a mix of two sets: the old one stays whole.
+            next = hidden
+        } else {
+            next.formUnion(outcome.covered.filter(canGroup))
         }
+        next.subtract(outcome.letGo)
+        if next != hidden { hidden = next }
+        if next != prefs.hidden { prefs.hidden = next }
         return outcome
     }
 
@@ -348,6 +358,15 @@ package final class MenuBarSwitches {
         guard let list = load() else { return [id] }
         let shared = TrackedApplications.sharing(id, in: list.entries, ownBundleID: ownBundleID)
         return shared.filter(canGroup).union([id])
+    }
+
+    /// The apps that share a switch with any of `bundleIDs`, from one read of the list.
+    package func groups(of bundleIDs: Set<String>) -> [Set<String>] {
+        guard let list = load() else { return [] }
+        let entries = list.entries
+        return bundleIDs.map {
+            TrackedApplications.sharing($0, in: entries, ownBundleID: ownBundleID).filter(canGroup).union([$0])
+        }.filter { $0.count > 1 }
     }
 
     /// The row each of `bundleIDs` goes under in the app list (`TrackedApplications.row`),

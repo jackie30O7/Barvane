@@ -15,12 +15,21 @@ Barvane is a menu bar manager for macOS 27. It sorts app and system icons into t
 - Show the bar's icons in the menu bar while an external display is connected (optional)
 - Show a hidden icon while the Mac runs on battery or while a chosen app is open (optional)
 - Open an icon's menu from the bar
-- Type to search the bar, and press Return to open the result
+- Type to search the bar, and press Return to open the result; optionally the search also finds always hidden icons
+- Press ⌘1 to ⌘9 to open one of the first nine icons in the bar
+- Choose which group the icons of newly installed apps go to
 - Barvane's own icon stays next to Control Center, so macOS does not fold it away
+- Save arrangements as profiles and switch between them, by hand or automatically when a display or the power adapter is connected or removed
+- Show app names in the bar (optional)
+- Hide the icons again 30 seconds after **Show All Icons** (optional)
+- Open the bar by resting the pointer on the Barvane icon (optional)
+- Choose another look for the Barvane icon, or use your own image
+- Export and import all settings as a file
+- Control Barvane from Shortcuts, scripts and launchers with `barvane://` links
 - Optional global keyboard shortcut
 - Localized in 20 languages, following the macOS language
 
-Barvane makes no network requests and does not record the screen. Opening at login and hiding new apps are off by default.
+Barvane does not record the screen. It connects to the network only to look for and download new versions from GitHub: when you click **Check for Updates…**, or once a day if you turn that on. Opening at login and hiding new apps are off by default.
 
 ## Requirements
 
@@ -35,11 +44,11 @@ Barvane has been tested on one Apple silicon Mac.
 2. Open the disk image and drag Barvane to Applications.
 3. Open Barvane. macOS blocks the first launch because the app is signed with a self-signed certificate and is not notarized. To allow it, go to **System Settings > Privacy & Security** and click **Open Anyway**.
 
-Barvane must stay in `/Applications` or one of its subfolders. It does not check for updates; new versions are listed on the [releases page](https://github.com/jackie30O7/Barvane/releases).
+Barvane must stay in `/Applications` or one of its subfolders. Right-click the Barvane icon and choose **Check for Updates…** to install a new version; it is accepted only if it is signed with the same certificate as your copy. New versions are also on the [releases page](https://github.com/jackie30O7/Barvane/releases).
 
 ### Permissions
 
-Barvane asks for both on first launch.
+A window lists them on first launch and asks for each in turn. Open it again from the menu of the Barvane icon: **Permissions…**.
 
 | Permission | Purpose |
 |---|---|
@@ -51,6 +60,20 @@ Barvane asks for both on first launch.
 - Click the Barvane icon to show the bar.
 - Right-click the icon and choose **Settings…** to sort apps into groups.
 - Quit Barvane to bring every hidden icon back.
+
+### Links
+
+In the Shortcuts app, use the **Open URLs** action. In a script, use `open "barvane://show"`.
+
+| Link | Action |
+|---|---|
+| `barvane://show` | Open the bar |
+| `barvane://toggle` | Open or close the bar |
+| `barvane://show-all` | Show every icon for now |
+| `barvane://hide-again` | Hide the icons again |
+| `barvane://settings` | Open the settings window |
+| `barvane://permissions`, `barvane://updates`, `barvane://about` | Open that window |
+| `barvane://profile?name=Work` | Switch to the profile named "Work" |
 
 ## Limitations
 

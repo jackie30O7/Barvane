@@ -1,7 +1,7 @@
 #!/bin/bash
 # 編譯 Barvane.app
 #   bash build.sh            → 產生 build/Barvane.app
-#   bash build.sh --release  → 另外做出 build/Barvane.dmg（給大家下載安裝）
+#   bash build.sh --release  → 另外做出 build/Barvane.dmg（給大家下載安裝）和 Barvane.zip（App 內更新用）
 #   bash build.sh --install  → 編好後安裝到專案旁邊（BARVANE_INSTALL_DIR 可指定）並重新啟動
 # 需要 macOS 27 和 Xcode 命令列工具（xcode-select --install）。
 set -euo pipefail
@@ -18,7 +18,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/Barvane"
 strip -rSTx "$APP/Contents/MacOS/Barvane"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
-cp Resources/AppIcon.icns LICENSE THIRD_PARTY_NOTICES.md "$APP/Contents/Resources/"
+cp Resources/AppIcon.icns LICENSE THIRD_PARTY_NOTICES.md CHANGELOG.md "$APP/Contents/Resources/"
 cp -R Resources/*.lproj "$APP/Contents/Resources/"
 
 # 固定用同一張憑證簽章，重新編譯後輔助使用權限才不會失效；沒有就用臨時簽章
@@ -41,7 +41,10 @@ if [[ "${1:-}" == "--release" ]]; then
   hdiutil create -quiet -volname "Barvane $VERSION" -srcfolder "$STAGE" -fs HFS+ -format UDZO -ov "$DMG"
   codesign --force --timestamp=none -s "$IDENTITY" "$DMG"
   hdiutil verify -quiet "$DMG"
-  echo "發佈用：$DMG"
+  # 給 App 內「安裝並重新啟動」用的壓縮檔
+  rm -f build/Barvane.zip
+  ditto -c -k --norsrc --noextattr --noqtn --keepParent "$APP" build/Barvane.zip
+  echo "發佈用：$DMG、build/Barvane.zip"
 fi
 
 [[ "${1:-}" == "--install" ]] || exit 0

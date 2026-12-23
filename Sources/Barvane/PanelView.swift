@@ -51,8 +51,10 @@ struct PanelView: View {
     }
 
     private var width: CGFloat {
-        guard isReady, !controller.isPaused, !controller.panelEntries.isEmpty else { return PanelMetrics.width }
-        let bar = PanelMetrics.barWidth(icons: controller.panelEntries.count)
+        guard isReady, !controller.isPaused, controller.canSearch else { return PanelMetrics.width }
+        // While searching, wide enough for everything a search can find: the arrow keys count on it.
+        let icons = controller.panelEntries.count + (isSearchFieldShown ? controller.searchOnlyEntries.count : 0)
+        let bar = PanelMetrics.barWidth(icons: icons, named: controller.showsNames)
         return isBarOnly ? bar : max(bar, PanelMetrics.width)
     }
 
@@ -139,7 +141,7 @@ struct PanelView: View {
     }
 
     private var isSearchFieldShown: Bool {
-        !controller.isPaused && !controller.panelEntries.isEmpty && controller.navigator.isSearchFieldOpen
+        !controller.isPaused && controller.canSearch && controller.navigator.isSearchFieldOpen
     }
 
     @ViewBuilder private var readyContent: some View {
@@ -155,7 +157,7 @@ struct PanelView: View {
                     .help("Hide the icons in Barvane again")
             }
             .frame(minHeight: PanelMetrics.cell)
-        } else if controller.panelEntries.isEmpty {
+        } else if controller.panelEntries.isEmpty, !controller.navigator.isSearching {
             EmptyShelf(controller: controller)
         } else {
             IconGrid(controller: controller, open: open, cellMoved: cellMoved)
@@ -297,8 +299,7 @@ private struct IconGrid: View {
                     Button {
                         open(entry, false)
                     } label: {
-                        ItemIcon(icon: entry.icon, isRunning: entry.isRunning)
-                            .padding(PanelMetrics.iconPadding)
+                        cell(entry)
                             .background(plate(entry, at: position), in: RoundedRectangle(cornerRadius: 6))
                     }
                     .buttonStyle(.borderless)
@@ -326,6 +327,24 @@ private struct IconGrid: View {
                     .accessibilityAction(.showMenu) { open(entry, true) }
                 }
             }
+        }
+    }
+
+    @ViewBuilder private func cell(_ entry: ShelfController.PanelEntry) -> some View {
+        let icon = ItemIcon(icon: entry.icon, isRunning: entry.isRunning).padding(PanelMetrics.iconPadding)
+        if controller.showsNames {
+            VStack(spacing: 0) {
+                icon
+                Text(entry.title)
+                    .font(.caption2)
+                    .foregroundStyle(entry.isRunning ? .primary : .secondary)
+                    .lineLimit(1)
+                    .padding(.horizontal, 3)
+                    .padding(.bottom, 4)
+            }
+            .frame(width: PanelMetrics.namedCell)
+        } else {
+            icon
         }
     }
 
