@@ -36,9 +36,12 @@ struct PermissionsView: View {
         .frame(width: 540)
         .task {
             // Only while this window is open: macOS doesn't always say that access was given.
+            var round = 0
             while !Task.isCancelled {
-                controller.lookAtPermissions()
-                try? await Task.sleep(for: .seconds(1))
+                controller.lookAtPermissions(thoroughly: round % 8 == 0)
+                round += 1
+                let isDone = controller.isReady && controller.opensAtLogin
+                try? await Task.sleep(for: .seconds(isDone ? 5 : 1))
             }
         }
     }

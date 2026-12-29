@@ -81,13 +81,34 @@ struct SettingsView: View {
             .frame(minHeight: SettingsMetrics.rowHeight)
             .help("Where a newly installed app’s icon goes the first time it appears")
             CardDivider()
-            ShortcutRow(controller: controller)
+            ShortcutRow(
+                controller: controller, slot: .bar, name: String(localized: "Keyboard shortcut"),
+                help: String(localized: "Opens Barvane from any app. Click the box, then press the keys."))
+            CardDivider()
+            ShortcutRow(
+                controller: controller, slot: .showAll,
+                name: String(localized: "Shortcut to show or hide all icons"),
+                help: String(localized: "Works in any app. Click the box, then press the keys."))
             CardDivider()
             SwitchRow(
                 String(localized: "Open the bar when the pointer rests on the Barvane icon"),
                 isOn: $controller.opensOnHover)
             CardDivider()
+            HStack(spacing: 8) {
+                Text("Icon size in the bar")
+                Spacer(minLength: 8)
+                Picker("Icon size in the bar", selection: $controller.barIconSize) {
+                    ForEach(BarIconSize.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                .labelsHidden()
+                .fixedSize()
+                .controlSize(.small)
+            }
+            .frame(minHeight: SettingsMetrics.rowHeight)
+            CardDivider()
             SwitchRow(String(localized: "Show names in the bar"), isOn: $controller.showsNames)
+            CardDivider()
+            SwitchRow(String(localized: "Show the most used icons first in the bar"), isOn: $controller.sortsByUse)
             CardDivider()
             SwitchRow(
                 String(localized: "Find always hidden icons when searching"), isOn: $controller.searchesNeverShown)
@@ -139,6 +160,16 @@ struct SettingsView: View {
             get: { controller.opensAtLogin },
             set: { controller.setOpensAtLogin($0) }
         )
+    }
+}
+
+extension BarIconSize {
+    var title: String {
+        switch self {
+        case .small: String(localized: "Small")
+        case .regular: String(localized: "Medium")
+        case .large: String(localized: "Large")
+        }
     }
 }
 
@@ -309,6 +340,7 @@ private struct ShowRulesSection: View {
     private func title(of condition: ShowRule.Condition) -> String {
         switch condition {
         case .onBattery: String(localized: "On battery power")
+        case .lowBattery: String(localized: "With 20% battery or less")
         case .running(let app): String(localized: "While \(controller.look(of: app).name) is open")
         }
     }
@@ -320,6 +352,9 @@ private struct ShowRulesSection: View {
                 Menu(icon.name) {
                     Button("On battery power") {
                         controller.addRule(ShowRule(item: icon.bundleID, condition: .onBattery))
+                    }
+                    Button("With 20% battery or less") {
+                        controller.addRule(ShowRule(item: icon.bundleID, condition: .lowBattery))
                     }
                     Menu("While an app is open") {
                         ForEach(controller.openApps) { app in
@@ -340,13 +375,40 @@ private struct ShowRulesSection: View {
     }
 
     private func chooseApp(for item: String) {
+        if let id = AppChooser.choose() { controller.addRule(ShowRule(item: item, condition: .running(id))) }
+    }
+}
+
+/// Asks for a profile's new name.
+@MainActor
+private enum ProfileNamer {
+    static func rename(_ profile: Profile, _ controller: ShelfController) {
+        let alert = NSAlert()
+        alert.messageText = String(localized: "New name for “\(profile.name)”")
+        let field = NSTextField(string: profile.name)
+        field.frame = NSRect(x: 0, y: 0, width: 230, height: 24)
+        alert.accessoryView = field
+        alert.addButton(withTitle: String(localized: "Rename"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
+        alert.window.initialFirstResponder = field
+        guard alert.runModal() == .alertFirstButtonReturn, field.stringValue != profile.name else { return }
+        guard !controller.rename(profile, to: field.stringValue) else { return }
+        let problem = NSAlert()
+        problem.alertStyle = .warning
+        problem.messageText = String(localized: "This name is empty or belongs to another profile.")
+        problem.runModal()
+    }
+}
+
+/// Asks for an app in a file window.
+@MainActor
+private enum AppChooser {
+    static func choose() -> String? {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.application]
         panel.directoryURL = URL(filePath: "/Applications")
-        guard panel.runWithKeyboard() == .OK, let id = panel.url.flatMap(Bundle.init(url:))?.bundleIdentifier else {
-            return
-        }
-        controller.addRule(ShowRule(item: item, condition: .running(id)))
+        guard panel.runWithKeyboard() == .OK else { return nil }
+        return panel.url.flatMap(Bundle.init(url:))?.bundleIdentifier
     }
 }
 
@@ -398,6 +460,10 @@ private struct ProfilesSection: View {
             if let trigger = profile.trigger {
                 Text(trigger.title).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
+            if let app = profile.app {
+                Text("While \(controller.look(of: app).name) is open")
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
             Spacer(minLength: 8)
             if isInUse {
                 Label("In use", systemImage: "checkmark").foregroundStyle(.secondary)
@@ -407,10 +473,22 @@ private struct ProfilesSection: View {
                     .disabled(controller.isBusy)
             }
             Menu {
+                Button("Rename…") { ProfileNamer.rename(profile, controller) }
                 Button("Replace with Current Groups") { controller.saveProfile(profile.name) }.disabled(isInUse)
                 Picker("Switch Automatically", selection: trigger(of: profile)) {
                     Text("Never").tag(ProfileTrigger?.none)
                     ForEach(ProfileTrigger.allCases, id: \.self) { Text($0.title).tag(ProfileTrigger?.some($0)) }
+                }
+                Menu("While an app is open") {
+                    Button("Never") { controller.setApp(nil, of: profile) }.disabled(profile.app == nil)
+                    Divider()
+                    ForEach(controller.openApps) { app in
+                        Button(app.name) { controller.setApp(app.bundleID, of: profile) }
+                    }
+                    Divider()
+                    Button("Choose App…") {
+                        if let id = AppChooser.choose() { controller.setApp(id, of: profile) }
+                    }
                 }
                 Divider()
                 Button("Delete", role: .destructive) { controller.removeProfile(profile) }
@@ -508,6 +586,9 @@ private struct TipsButton: View {
                     tip(String(localized: "An app icon"), String(localized: "Same as in the menu bar"))
                     tip(String(localized: "The Barvane icon"), String(localized: "Show All Icons and more"))
                 }
+                group(String(localized: "Option-click")) {
+                    tip(String(localized: "The Barvane icon"), String(localized: "Show all icons, or hide them again"))
+                }
                 VStack(alignment: .leading, spacing: 4) {
                     note(
                         String(
@@ -559,43 +640,49 @@ private struct TipsButton: View {
 /// press the keys. Escape cancels, Delete removes it.
 private struct ShortcutRow: View {
     let controller: ShelfController
+    let slot: ShortcutSlot
+    let name: String
+    let help: String
     @ViewState private var monitor: Any?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 8) {
-                Text("Keyboard shortcut")
+                Text(name)
                 Spacer(minLength: 8)
                 keyBox
             }
             .frame(minHeight: SettingsMetrics.rowHeight)
-            if let problem = controller.hotkeyProblem {
+            if let problem = controller.hotkeyProblem(slot) {
                 Text(problem)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .help("Opens Barvane from any app. Click the box, then press the keys.")
-        .onChange(of: controller.isRecordingHotkey) { _, isRecording in
+        .help(help)
+        .onChange(of: isRecording) { _, isRecording in
             isRecording ? startRecording() : stopRecording()
         }
         .onDisappear {
             // Settings close together with the panel, possibly before onChange runs:
             // never leave the monitor swallowing keys.
             stopRecording()
-            controller.isRecordingHotkey = false
+            controller.recordingSlot = nil
         }
     }
+
+    private var isRecording: Bool { controller.recordingSlot == slot }
+    private var combo: KeyCombo? { controller.hotkeys[slot] }
 
     private var keyBox: some View {
         HStack(spacing: 2) {
             Text(title)
-                .foregroundStyle(controller.hotkey == nil || controller.isRecordingHotkey ? .secondary : .primary)
+                .foregroundStyle(combo == nil || isRecording ? .secondary : .primary)
                 .lineLimit(1)
-            if controller.hotkey != nil, !controller.isRecordingHotkey {
+            if combo != nil, !isRecording {
                 Button {
-                    controller.setHotkey(nil)
+                    controller.setHotkey(nil, for: slot)
                 } label: {
                     Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary)
                 }
@@ -608,19 +695,19 @@ private struct ShortcutRow: View {
         .frame(minWidth: 64, minHeight: 18)
         .background(
             RoundedRectangle(cornerRadius: 4)
-                .strokeBorder(controller.isRecordingHotkey ? Color.accentColor : Color.primary.opacity(0.15))
+                .strokeBorder(isRecording ? Color.accentColor : Color.primary.opacity(0.15))
         )
         .contentShape(Rectangle())
-        .onTapGesture { controller.isRecordingHotkey.toggle() }
+        .onTapGesture { controller.recordingSlot = isRecording ? nil : slot }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Keyboard shortcut")
+        .accessibilityLabel(name)
         .accessibilityValue(title)
         .accessibilityAddTraits(.isButton)
     }
 
     private var title: String {
-        if controller.isRecordingHotkey { return String(localized: "Press keys…") }
-        return controller.hotkey?.displayString ?? String(localized: "Record")
+        if isRecording { return String(localized: "Press keys…") }
+        return combo?.displayString ?? String(localized: "Record")
     }
 
     private func startRecording() {
@@ -630,16 +717,16 @@ private struct ShortcutRow: View {
             let flags = event.modifierFlags.intersection([.command, .control, .option, .shift])
             switch event.keyCode {
             case KeyCombo.KeyCode.escape where flags.isEmpty:
-                controller.isRecordingHotkey = false
+                controller.recordingSlot = nil
             case KeyCombo.KeyCode.delete where flags.isEmpty, KeyCombo.KeyCode.forwardDelete where flags.isEmpty:
-                controller.setHotkey(nil)
+                controller.setHotkey(nil, for: slot)
             default:
                 // A plain letter would fire while typing anywhere: wait for a real shortcut.
                 guard let combo = KeyCombo(event: event) else {
                     NSSound.beep()
                     return nil
                 }
-                controller.setHotkey(combo)
+                controller.setHotkey(combo, for: slot)
             }
             return nil
         }

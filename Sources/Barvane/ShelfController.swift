@@ -10,7 +10,7 @@ private let logger = Log.logger("controller")
 @Observable
 final class ShelfController {
 
-    struct AppEntry: Identifiable {
+    struct AppEntry: Identifiable, Equatable {
         let bundleID: String
         let name: String
         let icon: NSImage?
@@ -20,7 +20,7 @@ final class ShelfController {
         var id: String { bundleID }
     }
 
-    struct PanelEntry: Identifiable {
+    struct PanelEntry: Identifiable, Equatable {
         let bundleID: String
         /// Nil for a hidden app that is not running: it has no menu bar icon to open,
         /// so clicking it launches the app instead.
@@ -74,7 +74,7 @@ final class ShelfController {
     private(set) var isScanning = false
     private(set) var isBusy = false {
         didSet {
-            if !isBusy, oldValue { checkProfileTriggers() }
+            if !isBusy, oldValue { checkProfiles() }
             guard !isBusy, let name = waitingProfile else { return }
             waitingProfile = nil
             // Once whatever ended the opening has finished.
@@ -198,7 +198,7 @@ final class ShelfController {
         didSet {
             guard showsNames != oldValue else { return }
             prefs.showsNames = showsNames
-            navigator.columns = PanelMetrics.columns(named: showsNames)
+            updateColumns()
         }
     }
 
@@ -262,8 +262,9 @@ final class ShelfController {
     @ObservationIgnored var onListAnswer: (() -> Void)?
 
     /// For the Permissions window: reads again what may have changed in System Settings.
-    func lookAtPermissions() {
-        if !isTrusted { trustMayHaveChanged() }
+    /// - Parameter thoroughly: also asks a new process, which macOS answers without its cache.
+    func lookAtPermissions(thoroughly: Bool) {
+        if !isTrusted, thoroughly || AccessibilityTrust.grant != accessSetup.grant { trustMayHaveChanged() }
         refreshLoginItem()
     }
 
@@ -272,13 +273,15 @@ final class ShelfController {
     @ObservationIgnored private var isSettingsOpen = false
 
     func settingsOpened() {
+        AppLooks.forget()
         isSettingsOpen = true
+        refreshLoginItem()
         refreshItems()
     }
 
     func settingsClosed() {
         isSettingsOpen = false
-        isRecordingHotkey = false
+        recordingSlot = nil
         if !isPanelOpen { shownRows.panelClosed() }
     }
 
@@ -428,6 +431,8 @@ final class ShelfController {
         navigator.reset()
         notes.panelClosed()
         refusedHotkey = nil
+        // The new order now, not under the pointer once the bar is open again.
+        if sortsByUse { rebuildEntries() }
     }
 
     /// Temporarily shows every icon. Not remembered across launches.
@@ -443,40 +448,79 @@ final class ShelfController {
                 notes.everythingShown()
             }
             apply()
-            if !isPaused { checkProfileTriggers() }
+            if !isPaused { checkProfiles() }
         }
     }
 
-    /// The global shortcut that opens the panel, nil when none is set.
-    private(set) var hotkey: KeyCombo?
+    /// The global shortcuts the user recorded.
+    private(set) var hotkeys: [ShortcutSlot: KeyCombo] = [:]
+    /// The one that opens the bar.
+    var hotkey: KeyCombo? { hotkeys[.bar] }
     /// A new shortcut macOS just refused. It was an attempt, so it is said until the
     /// panel closes.
-    private var refusedHotkey: KeyCombo?
-    /// The saved shortcut isn't registered: macOS or another app holds it. Said for as
+    private var refusedHotkey: (slot: ShortcutSlot, combo: KeyCombo)?
+    /// Saved shortcuts that aren't registered: macOS or another app holds them. Said for as
     /// long as that holds.
-    private var isSavedHotkeyTaken = false
-    /// Why the shortcut doesn't work; shown under the shortcut setting.
-    var hotkeyProblem: String? {
-        (refusedHotkey ?? (isSavedHotkeyTaken ? hotkey : nil)).map(Self.shortcutTaken)
+    private var takenHotkeys: Set<ShortcutSlot> = []
+    /// Why a shortcut doesn't work; shown under its setting.
+    func hotkeyProblem(_ slot: ShortcutSlot) -> String? {
+        let refused = refusedHotkey?.slot == slot ? refusedHotkey?.combo : nil
+        return (refused ?? (takenHotkeys.contains(slot) ? hotkeys[slot] : nil)).map(Self.shortcutTaken)
     }
 
-    /// Registers the saved shortcut again and remembers whether macOS took it.
-    private func registerSavedHotkey() {
-        isSavedHotkeyTaken = !HotkeyCenter.shared.register(hotkey)
+    /// Registers the saved shortcuts again and remembers which macOS took.
+    private func registerSavedHotkeys() {
+        takenHotkeys = Set(ShortcutSlot.allCases.filter { !HotkeyCenter.shared.register(hotkeys[$0], for: $0) })
     }
-    /// While the settings record a new shortcut the current one is off, so pressing it
-    /// again records it instead of closing the panel.
-    var isRecordingHotkey = false {
+    /// While the settings record a new shortcut the current ones are off, so pressing one
+    /// again records it instead of using it.
+    var recordingSlot: ShortcutSlot? {
         didSet {
-            guard isRecordingHotkey != oldValue else { return }
-            if isRecordingHotkey {
+            guard recordingSlot != oldValue else { return }
+            if recordingSlot != nil {
                 refusedHotkey = nil
-                isSavedHotkeyTaken = false
-                HotkeyCenter.shared.unregister()
+                takenHotkeys = []
+                HotkeyCenter.shared.unregisterAll()
             } else {
-                registerSavedHotkey()
+                registerSavedHotkeys()
             }
         }
+    }
+    var isRecordingHotkey: Bool { recordingSlot != nil }
+
+    /// Show All Icons as a switch, for its shortcut.
+    func toggleShowAll() {
+        guard isReady else { return }
+        if isPaused { isPaused = false } else { showAll() }
+    }
+
+    /// ⌘ is held while the bar has the keyboard: the icons show the numbers that open them.
+    private(set) var showsNumbers = false
+    func commandKey(isDown: Bool) {
+        if isDown != showsNumbers { showsNumbers = isDown }
+    }
+
+    /// The bar starts with the icons opened most, instead of the order in the settings.
+    var sortsByUse: Bool {
+        didSet {
+            guard sortsByUse != oldValue else { return }
+            prefs.sortsByUse = sortsByUse
+            rebuildEntries()
+        }
+    }
+    @ObservationIgnored private var useCounts = UseCounts()
+
+    /// How large the icons in the bar are.
+    var barIconSize: BarIconSize {
+        didSet {
+            guard barIconSize != oldValue else { return }
+            prefs.barIconSize = barIconSize
+            updateColumns()
+        }
+    }
+
+    private func updateColumns() {
+        navigator.columns = PanelMetrics.columns(named: showsNames, size: barIconSize)
     }
 
     let ownID: String
@@ -539,13 +583,15 @@ final class ShelfController {
     @ObservationIgnored private lazy var powerWatch = PowerWatch { [weak self] in self?.setupMayHaveChanged() }
     @ObservationIgnored private var displayObserver: NSObjectProtocol?
     @ObservationIgnored private var triggerCheck: Task<Void, Never>?
+    @ObservationIgnored private var appProfileRetry: Task<Void, Never>?
+    @ObservationIgnored private var appProfileTries = 0
     /// The list's state as last read: whether Barvane can hide, or which setup step is next.
     private(set) var listStatus: MenuBarSwitches.Status = .noList {
         // Apps sharing a switch fold into one row only while the list can be read.
         didSet {
             guard (oldValue == .ready) != (listStatus == .ready) else { return }
             rebuildEntries()
-            if listStatus == .ready { checkProfileTriggers() }
+            if listStatus == .ready { checkProfiles() }
         }
     }
     /// The user picked a file in the Open panel, and Barvane still can't open the list.
@@ -616,7 +662,10 @@ final class ShelfController {
         newAppTier = prefs.hideNewApps ? (prefs.hideNewAppsAlways ? .never : .bar) : .shown
         searchesNeverShown = prefs.searchesNeverShown
         showsNotRunningApps = prefs.showsNotRunningApps
-        hotkey = prefs.hotkey
+        barIconSize = prefs.barIconSize
+        sortsByUse = prefs.sortsByUse
+        useCounts = prefs.useCounts
+        hotkeys = ShortcutSlot.allCases.reduce(into: [:]) { $0[$1] = prefs.hotkey(for: $1)?.relabeled }
         ownID = Bundle.main.bundleIdentifier ?? ""
         installProblem = Self.findInstallProblem(bundleID: ownID)
     }
@@ -690,15 +739,15 @@ final class ShelfController {
         }
         watchSleepAndSessions()
         // A shortcut another app took meanwhile is kept, so it works again once freed.
-        if hotkey != nil { registerSavedHotkey() }
+        if !hotkeys.isEmpty { registerSavedHotkeys() }
         // Apps launched at login before Barvane and never seen: check them like new ones.
         considerNewApps(running.subtracting(known))
         updateConditionWatches()
         conditions = readConditions()
         // The launch reconcile: after a crash this is what puts the switches right again.
         switchKeeper.reconcileNow(.launch)
-        navigator.columns = PanelMetrics.columns(named: showsNames)
-        checkProfileTriggers()
+        updateColumns()
+        checkProfiles()
         updateChecker.schedule()
         scanItems()
     }
@@ -725,6 +774,7 @@ final class ShelfController {
             center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated {
                     self?.switchKeeper.trigger(trigger)
+                    AppLooks.forget()
                     // A display or the power adapter may have changed during sleep.
                     self?.setupMayHaveChanged()
                 }
@@ -732,6 +782,9 @@ final class ShelfController {
         }
         let front = NSWorkspace.shared.frontmostApplication
         lastFrontmostID = front?.bundleIdentifier
+        DistributedNotificationCenter.default().addObserver(
+            forName: Notification.Name("AppleInterfaceThemeChangedNotification"), object: nil, queue: .main
+        ) { _ in MainActor.assumeIsolated { AppLooks.forget() } }
         if front != .current { lastOtherApp = front }
         workspaceObservers.append(
             center.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) {
@@ -812,7 +865,7 @@ final class ShelfController {
         powerWatch.stop()
         if let displayObserver { NotificationCenter.default.removeObserver(displayObserver) }
         displayObserver = nil
-        HotkeyCenter.shared.unregister()
+        HotkeyCenter.shared.unregisterAll()
         ListFileAccess.stopAccessing()
     }
 
@@ -860,19 +913,31 @@ final class ShelfController {
 
     /// Saves and registers a new shortcut; nil removes it. A combination macOS refuses
     /// is not saved, and the previous one stays.
-    func setHotkey(_ combo: KeyCombo?) {
-        isRecordingHotkey = false
-        guard combo != hotkey else { return }
-        if let combo, !HotkeyCenter.shared.register(combo) {
-            refusedHotkey = combo
-            registerSavedHotkey()
+    /// All at once, so two that trade places don't stand in each other's way. One that is taken
+    /// is kept and said so in the settings.
+    private func setHotkeys(_ next: [ShortcutSlot: KeyCombo]) {
+        recordingSlot = nil
+        HotkeyCenter.shared.unregisterAll()
+        refusedHotkey = nil
+        hotkeys = next
+        for slot in ShortcutSlot.allCases { prefs.setHotkey(next[slot], for: slot) }
+        registerSavedHotkeys()
+        onHotkeyChange?()
+    }
+
+    func setHotkey(_ combo: KeyCombo?, for slot: ShortcutSlot = .bar) {
+        recordingSlot = nil
+        guard combo != hotkeys[slot] else { return }
+        if let combo, !HotkeyCenter.shared.register(combo, for: slot) {
+            refusedHotkey = (slot, combo)
+            registerSavedHotkeys()
             return
         }
-        if combo == nil { HotkeyCenter.shared.unregister() }
+        if combo == nil { HotkeyCenter.shared.unregister(slot) }
         refusedHotkey = nil
-        isSavedHotkeyTaken = false
-        hotkey = combo
-        prefs.hotkey = combo
+        takenHotkeys.remove(slot)
+        hotkeys[slot] = combo
+        prefs.setHotkey(combo, for: slot)
         onHotkeyChange?()
     }
 
@@ -888,7 +953,7 @@ final class ShelfController {
         // Another copy has quit: this one takes over at once.
         if ended.contains(where: { $0.bundleIdentifier == ownID }) {
             apply()
-            checkProfileTriggers()
+            checkProfiles()
         }
         for app in started {
             appChanges.started(
@@ -929,6 +994,7 @@ final class ShelfController {
         lastRunning = running
         if !quit.isEmpty { notes.appsQuit(quit) }
         conditionsMayHaveChanged()
+        checkAppProfile()
         guard !launched.isEmpty else { return }
         considerNewApps(launched)
         apply()
@@ -1097,7 +1163,7 @@ final class ShelfController {
         apply()
         if isTrusted {
             onTrustGranted?()
-            checkProfileTriggers()
+            checkProfiles()
         }
     }
 
@@ -1126,7 +1192,7 @@ final class ShelfController {
         else { return }
         prefs.lastAccessRelaunch = Date()
         logger.info("access granted, but this process doesn't see it: starting again")
-        if AppMover.relaunch(Bundle.main.bundleURL) { NSApp.terminate(nil) }
+        if AppMover.relaunch(Bundle.main.bundleURL) { NSApp.terminateFromTask() }
     }
 
     /// Barvane has just started again to pick up its access: the panel goes on with the setup.
@@ -1191,7 +1257,7 @@ final class ShelfController {
             apply()
             return failure.message
         }
-        NSApp.terminate(nil)
+        NSApp.terminateFromTask()
         return nil
     }
 
@@ -1373,6 +1439,7 @@ final class ShelfController {
         ShowConditions(
             hasExternalDisplay: showsOnExternalDisplay && MacState.hasExternalDisplay,
             isOnBattery: showRules.contains { $0.condition == .onBattery } && MacState.isOnBattery,
+            isLowBattery: showRules.contains { $0.condition == .lowBattery } && MacState.isLowBattery,
             running: lastRunning.intersection(showRules.compactMap(\.app)))
     }
 
@@ -1380,7 +1447,7 @@ final class ShelfController {
     /// would keep the profiles waiting.
     private func setupMayHaveChanged() {
         conditionsMayHaveChanged()
-        if !isShuttingDown { checkProfileTriggers() }
+        if !isShuttingDown { checkProfiles() }
     }
 
     private func conditionsMayHaveChanged() {
@@ -1397,10 +1464,12 @@ final class ShelfController {
     /// Watches only what a setting or rule needs: without any, nothing extra runs.
     private func updateConditionWatches() {
         let triggers = profiles.compactMap(\.trigger)
+        let watchesCharge = showRules.contains { $0.condition == .lowBattery }
         let watchesPower =
-            showRules.contains { $0.condition == .onBattery } || triggers.contains { !$0.isAboutDisplay }
+            watchesCharge || showRules.contains { $0.condition == .onBattery }
+            || triggers.contains { !$0.isAboutDisplay }
         let watchesDisplay = showsOnExternalDisplay || triggers.contains(where: \.isAboutDisplay)
-        if watchesPower { powerWatch.start() } else { powerWatch.stop() }
+        if watchesPower { powerWatch.start(charge: watchesCharge) } else { powerWatch.stop() }
         if watchesDisplay, displayObserver == nil {
             displayObserver = NotificationCenter.default.addObserver(
                 forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
@@ -1424,6 +1493,87 @@ final class ShelfController {
         set { prefs.lastSetup = newValue }
     }
 
+    /// Everything that may switch a profile without the user.
+    private func checkProfiles() {
+        checkAppProfile()
+        checkProfileTriggers()
+    }
+
+    /// A profile that belongs to an app is in use while the app is open. What the user moves
+    /// meanwhile is kept, and if they switch to another profile, that one stays.
+    private func checkAppProfile() {
+        appProfileRetry?.cancel()
+        let session = prefs.appProfile
+        let left = prefs.leftAppProfiles
+        let open = openAppProfiles
+        if !left.isSubset(of: open) { prefs.leftAppProfiles = left.intersection(open) }
+        guard session != nil || !open.isEmpty, canSwitchLayout, !isPaused else { return }
+        let wanted = Profile.forApps(lastRunning, in: profiles.filter { !left.contains($0.name) })
+        guard wanted?.name != session?.name else {
+            appProfileTries = 0
+            return
+        }
+        // From one app's profile to another's, the way back stays the first one.
+        let back = session?.restored(now: layout) ?? layout
+        guard use(wanted?.layout ?? back) else { return retryAppProfile() }
+        appProfileTries = 0
+        prefs.appProfile = wanted.map { AppProfileSession(name: $0.name, before: back, applied: layout) }
+        logger.info("profile for an app: \(wanted == nil ? "ended" : "in use", privacy: .public)")
+    }
+
+    /// The names of the profiles whose app is open.
+    private var openAppProfiles: Set<String> {
+        Set(profiles.filter { $0.app.map(lastRunning.contains) ?? false }.map(\.name))
+    }
+
+    /// A write can fail because macOS writes the list at the same moment, as apps start.
+    private func retryAppProfile() {
+        guard appProfileTries < 3 else {
+            appProfileTries = 0
+            return
+        }
+        appProfileTries += 1
+        appProfileRetry = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled else { return }
+            self?.checkAppProfile()
+        }
+    }
+
+    /// The user picks the groups: the profiles of apps that are open now have had their turn.
+    /// Returns what to call if that fails.
+    private func endAppProfile(for name: String?) -> () -> Void {
+        let old = (prefs.appProfile, prefs.leftAppProfiles)
+        guard name == nil || name != old.0?.name else { return {} }
+        prefs.appProfile = nil
+        prefs.leftAppProfiles = openAppProfiles
+        return { [prefs] in (prefs.appProfile, prefs.leftAppProfiles) = old }
+    }
+
+    /// Returns false when the name can't be used.
+    func rename(_ profile: Profile, to name: String) -> Bool {
+        guard let next = Profile.renaming(profile.name, to: name, in: profiles) else { return false }
+        // The profile in use for an app is remembered by its name.
+        if let clean = Profile.clean(name) {
+            if prefs.appProfile?.name == profile.name { prefs.appProfile?.name = clean }
+            if prefs.leftAppProfiles.contains(profile.name) {
+                prefs.leftAppProfiles = prefs.leftAppProfiles.subtracting([profile.name]).union([clean])
+            }
+        }
+        profiles = next
+        return true
+    }
+
+    func setApp(_ app: String?, of profile: Profile) {
+        profiles = profiles.map {
+            var next = $0
+            if next.name == profile.name { next.app = app }
+            return next
+        }
+        prefs.leftAppProfiles.remove(profile.name)
+        checkAppProfile()
+    }
+
     /// Displays come and go several times while a Mac is docked or wakes: looks once it is calm,
     /// and longer for one that is gone, which may only be slow to wake.
     ///
@@ -1445,7 +1595,14 @@ final class ShelfController {
                 guard let last = lastSetup else { return lastSetup = now }
                 guard now != last else { return }
                 let profile = ProfileTrigger.profile(in: profiles, from: last, to: now)
-                guard let profile, !isInUse(profile) else { return lastSetup = now }
+                guard let profile else { return lastSetup = now }
+                // An app's profile is in use: this one's turn comes when the app quits.
+                if prefs.appProfile != nil {
+                    prefs.appProfile?.goBack(
+                        to: profile.layout.expanded(groups: switches.groups(of: Set(profile.layout.order))))
+                    return lastSetup = now
+                }
+                guard !isInUse(profile) else { return lastSetup = now }
                 if use(profile.layout) {
                     logger.info("profile switched by \(profile.trigger?.rawValue ?? "", privacy: .public)")
                     return lastSetup = now
@@ -1619,26 +1776,43 @@ final class ShelfController {
             order: listed + appOrder.filter { !listed.contains($0) }, hidden: allHidden, never: neverShown)
     }
 
-    func isInUse(_ profile: Profile) -> Bool { profile.layout.matches(hidden: allHidden, never: neverShown) }
+    func isInUse(_ profile: Profile) -> Bool {
+        // A helper that shares its app's switch (Docker) counts as the app.
+        let row = { [switchRows] (id: String) in switchRows[id] ?? id }
+        return profile.layout.mapped(row).matches(hidden: Set(allHidden.map(row)), never: Set(neverShown.map(row)))
+    }
+    /// The app each helper goes under, from the last look at the list.
+    @ObservationIgnored private var switchRows: [String: String] = [:]
 
     /// Saves the current groups under a name; a profile of that name is replaced.
     func saveProfile(_ name: String) {
-        let trigger = profiles.first { $0.isNamed(name) }?.trigger
-        guard isReady, let profile = Profile(name: name, layout: layout, trigger: trigger) else { return }
+        let old = profiles.first { $0.isNamed(name) }
+        guard isReady, let profile = Profile(name: name, layout: layout, trigger: old?.trigger, app: old?.app)
+        else { return }
         profiles = Profile.saving(profile, in: profiles)
+        // What was moved is part of the app's profile now, not of the user's own groups.
+        if let session = prefs.appProfile, session.name == profile.name {
+            prefs.appProfile = AppProfileSession(name: session.name, before: session.before, applied: layout)
+        }
     }
 
     func setTrigger(_ trigger: ProfileTrigger?, of profile: Profile) {
         profiles = Profile.setting(trigger, of: profile.name, in: profiles)
     }
 
-    func removeProfile(_ profile: Profile) { profiles.removeAll { $0 == profile } }
+    func removeProfile(_ profile: Profile) {
+        profiles.removeAll { $0 == profile }
+        // If it was in use for an app, the groups from before come back.
+        checkAppProfile()
+    }
 
     func useProfile(named name: String) {
         guard let profile = profiles.first(where: { $0.isNamed(name) }) else { return }
         guard !isBusy else { return waitingProfile = name }
         // The user's pick stands for how the Mac is now, also after a change nothing was done about.
-        if use(profile.layout), needsSetup { lastSetup = readSetup() }
+        let undo = endAppProfile(for: profile.name)
+        guard use(profile.layout) else { return undo() }
+        if needsSetup { lastSetup = readSetup() }
     }
 
     /// While an icon is being opened its switch is on loan: not now.
@@ -1650,7 +1824,10 @@ final class ShelfController {
     private func use(_ saved: IconLayout) -> Bool {
         guard canSwitchLayout else { return false }
         let layout = saved.expanded(groups: switches.groups(of: Set(saved.order)))
-        let next = layout.applied(hidden: allHidden.subtracting([ownID]), never: neverShown)
+        var next = layout.applied(hidden: allHidden, never: neverShown)
+        // Whatever a file says: Barvane's own icon is never hidden.
+        next.hidden.remove(ownID)
+        next.never.remove(ownID)
         let known = Set(layout.order)
         let nextSystem = next.hidden.filter { SystemItems.item($0) != nil }
         let oldNever = neverShown
@@ -1677,7 +1854,8 @@ final class ShelfController {
     }
 
     var settingsFile: SettingsFile {
-        var file = SettingsFile(layout: layout)
+        // An app's profile is only for now: the file keeps the user's own groups.
+        var file = SettingsFile(layout: prefs.appProfile?.restored(now: layout) ?? layout)
         file.profiles = profiles
         file.showRules = showRules
         file.showsOnExternalDisplay = showsOnExternalDisplay
@@ -1691,13 +1869,21 @@ final class ShelfController {
         file.iconStyle = iconStyle
         file.iconImage = iconImage
         file.hotkey = hotkey
+        file.showAllHotkey = hotkeys[.showAll]
+        file.barIconSize = barIconSize
+        file.sortsByUse = sortsByUse
         return file
     }
 
     /// Returns false when nothing was changed.
     func use(_ file: SettingsFile) -> Bool {
-        guard use(file.layout) else { return false }
+        let undo = endAppProfile(for: nil)
+        guard use(file.layout) else {
+            undo()
+            return false
+        }
         profiles = file.profiles
+        prefs.leftAppProfiles = openAppProfiles
         showRules = file.showRules
         showsOnExternalDisplay = file.showsOnExternalDisplay
         newAppTier = file.hideNewApps ? (file.hideNewAppsAlways ? .never : .bar) : .shown
@@ -1707,7 +1893,9 @@ final class ShelfController {
         showsNames = file.showsNames
         hidesAgain = file.hidesAgain
         setIcon(file.iconStyle, image: file.iconImage)
-        setHotkey(file.hotkey)
+        setHotkeys([.bar: file.hotkey, .showAll: file.showAllHotkey].compactMapValues { $0?.relabeled })
+        barIconSize = file.barIconSize
+        sortsByUse = file.sortsByUse
         return true
     }
 
@@ -1715,7 +1903,8 @@ final class ShelfController {
 
     /// - Parameter image: a new picture for `.custom`; nil keeps the one there is.
     func setIcon(_ style: IconStyle, image: Data? = nil) {
-        if let image {
+        // A picture that can't be drawn doesn't replace the one there is.
+        if let image, IconStyle.custom.image(custom: image) != nil {
             iconImage = image
             prefs.iconImage = image
         }
@@ -2023,7 +2212,6 @@ final class ShelfController {
 
     /// Reads every app's status items through Accessibility, off the main thread.
     func refreshItems() {
-        refreshLoginItem()
         // Also the way a grant is noticed if macOS posts nothing for it.
         trustMayHaveChanged()
         apply()
@@ -2038,15 +2226,20 @@ final class ShelfController {
         let generation = shownChecks.generation
         let pending = iconsToCheck
         let own = ownID
-        let apps = Self.statusCapableApps().compactMap { app -> (pid: pid_t, bundleID: String)? in
-            guard let id = app.bundleIdentifier, id != own, !Allowlist.isAppleProcess(id) else { return nil }
-            return (app.processIdentifier, id)
-        }
-        let systemApps = SystemItems.all.filter(\.hasOwnApp).reduce(into: [String: pid_t]()) { pids, item in
-            pids[item.id] =
-                NSRunningApplication.runningApplications(withBundleIdentifier: item.id).first?.processIdentifier
-        }
+        let running = NSWorkspace.shared.runningApplications
         scanQueue.async { [weak self] in
+            // Here and not on the main thread: every app is a request to macOS, 12 ms in all, and
+            // the bar would open that much later.
+            let apps = running.compactMap { app -> (pid: pid_t, bundleID: String)? in
+                guard let id = app.bundleIdentifier, id != own, !Allowlist.isAppleProcess(id),
+                    app.activationPolicy != .prohibited
+                else { return nil }
+                return (app.processIdentifier, id)
+            }
+            let systemApps = SystemItems.all.filter(\.hasOwnApp).reduce(into: [String: pid_t]()) { pids, item in
+                pids[item.id] =
+                    NSRunningApplication.runningApplications(withBundleIdentifier: item.id).first?.processIdentifier
+            }
             let scan = MenuBarScanner.scan(apps, systemApps: systemApps)
             let found = scan?.items ?? []
             let folded = scan?.folded
@@ -2106,6 +2299,7 @@ final class ShelfController {
             entries[bundleID] = Self.notRunningEntry(bundleID)
         }
         let rows = rowsOfSharedSwitches(Set(entries.keys).union(appOrder))
+        switchRows = rows
         let isLeftOut = { [neverShown] (id: String) in
             neverShown.contains(id) || rows[id].map(neverShown.contains) == true
         }
@@ -2114,17 +2308,23 @@ final class ShelfController {
         let ranks = Allowlist.appRanks(order: appOrder, rows: rows)
         let unranked = appOrder.count
         let rank = { (bundleID: String) in ranks[bundleID] ?? unranked }
+        // In the bar, what is opened most may come first; equal counts keep the user's order.
+        let barRank = { [sortsByUse, useCounts] (bundleID: String) in
+            rank(bundleID) - (sortsByUse ? useCounts[bundleID] * (Preferences.maxEntries + 1) : 0)
+        }
         foldSharedSwitches(&entries, rows: rows, running: info.values)
         for item in SystemItems.all
         where hiddenSystem.contains(item.id) || systemItemsShown.contains(item.id) || systemSwitches.isOn(item) {
             entries[item.id] = AppEntry(bundleID: item.id, name: item.name, icon: item.icon)
         }
-        appEntries = entries.values.sorted { lhs, rhs in
+        let nextApps = entries.values.sorted { lhs, rhs in
             let left = rank(lhs.bundleID)
             let right = rank(rhs.bundleID)
             if left != right { return left < right }
             return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
         }
+        // The views draw again with every assignment, also of the same.
+        if nextApps != appEntries { appEntries = nextApps }
 
         // The offset keeps the sort stable, so several icons of one app stay in their
         // menu bar order; apps that are not running follow their settings order.
@@ -2134,11 +2334,11 @@ final class ShelfController {
                 let app = AppEntry(info[item.pid], bundleID: item.bundleID)
                 let title = item.label.map { $0 == app.name ? app.name : "\(app.name) — \($0)" } ?? app.name
                 let entry = PanelEntry(bundleID: item.bundleID, item: item, title: title, icon: app.icon)
-                return ((rank(item.bundleID), offset), entry)
+                return ((barRank(item.bundleID), offset), entry)
             }
         for item in SystemItems.all where hiddenSystem.contains(item.id) && isWanted(item.id) {
             let entry = PanelEntry(bundleID: item.id, item: nil, title: item.name, icon: item.icon, system: item)
-            ranked.append(((rank(item.id), items.count), entry))
+            ranked.append(((barRank(item.id), items.count), entry))
         }
         var listed = Set(items.map(\.bundleID))
         let scanned = listed
@@ -2159,19 +2359,22 @@ final class ShelfController {
             let named = AppEntry(app, bundleID: bundleID)
             let entry = PanelEntry(
                 bundleID: bundleID, item: nil, pid: app.processIdentifier, title: named.name, icon: named.icon)
-            ranked.append(((rank(bundleID), items.count + offset), entry))
+            ranked.append(((barRank(bundleID), items.count + offset), entry))
         }
         if showsNotRunningApps {
             for (offset, app) in appEntries.enumerated() where !app.isRunning && isWanted(app.bundleID) {
                 let entry = PanelEntry(
                     bundleID: app.bundleID, item: nil, title: String(localized: "\(app.name) — not running"),
                     icon: app.icon)
-                ranked.append(((rank(app.bundleID), items.count + offset), entry))
+                ranked.append(((barRank(app.bundleID), items.count + offset), entry))
             }
         }
         let listedEntries = ranked.sorted { $0.key < $1.key }.map(\.entry)
-        panelEntries = listedEntries.filter { !isLeftOut($0.bundleID) }
-        searchOnlyEntries = listedEntries.filter { isLeftOut($0.bundleID) }
+        let nextPanel = listedEntries.filter { !isLeftOut($0.bundleID) }
+        let nextSearch = listedEntries.filter { isLeftOut($0.bundleID) }
+        guard nextPanel != panelEntries || nextSearch != searchOnlyEntries else { return }
+        panelEntries = nextPanel
+        searchOnlyEntries = nextSearch
         navigator.update(
             titles: (panelEntries + searchOnlyEntries).map(\.title), searchOnly: searchOnlyEntries.count)
     }
@@ -2229,6 +2432,8 @@ final class ShelfController {
     /// closes first, unless the item's menu copy opens over it.
     func open(_ entry: PanelEntry, secondary: Bool = false) {
         lastClick = .now
+        useCounts.opened(entry.bundleID)
+        prefs.useCounts = useCounts
         if let item = entry.item {
             open(item, secondary: secondary)
             return
@@ -2539,9 +2744,8 @@ final class ShelfController {
         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else {
             return AppEntry(bundleID: bundleID, name: bundleID, icon: nil, isRunning: false)
         }
-        let name = (FileManager.default.displayName(atPath: url.path) as NSString).deletingPathExtension
-        return AppEntry(
-            bundleID: bundleID, name: name, icon: NSWorkspace.shared.icon(forFile: url.path), isRunning: false)
+        let look = AppLooks.look(of: bundleID, file: url)
+        return AppEntry(bundleID: bundleID, name: look.name ?? bundleID, icon: look.icon, isRunning: false)
     }
 
     static func appName(_ bundleID: String) -> String {
@@ -2561,7 +2765,9 @@ final class ShelfController {
 
 extension ShelfController.AppEntry {
     /// Named as the app names itself, or by its bundle ID if it has no name.
+    @MainActor
     init(_ app: NSRunningApplication?, bundleID: String) {
-        self.init(bundleID: bundleID, name: app?.localizedName ?? bundleID, icon: app?.icon)
+        let look = app.map(AppLooks.look(of:))
+        self.init(bundleID: bundleID, name: look?.name ?? bundleID, icon: look?.icon)
     }
 }

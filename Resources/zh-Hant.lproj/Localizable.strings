@@ -309,3 +309,17 @@
 "Set Up Barvane" = "設定 Barvane";
 "Couldn’t install the update." = "無法安裝更新。";
 "Check for Updates…" = "檢查更新…";
+"Shortcut to show or hide all icons" = "顯示或隱藏所有圖示的快速鍵";
+"Works in any app. Click the box, then press the keys." = "在任何 App 都能使用。點一下方框，再按下按鍵。";
+"Icon size in the bar" = "長條中的圖示大小";
+"Small" = "小";
+"Medium" = "中";
+"Large" = "大";
+"With 20% battery or less" = "電量剩 20% 以下時";
+"Show the most used icons first in the bar" = "長條中先顯示最常用的圖示";
+"Option-click" = "按住 Option 點一下";
+"Show all icons, or hide them again" = "顯示所有圖示，或重新隱藏";
+"Rename…" = "重新命名…";
+"Rename" = "重新命名";
+"New name for “%@”" = "「%@」的新名稱";
+"This name is empty or belongs to another profile." = "名稱不能空白，也不能和其他設定檔相同。";

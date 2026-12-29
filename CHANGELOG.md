@@ -2,6 +2,23 @@
 
 *[繁體中文版在下方](#更新紀錄)*
 
+## 1.5.0
+
+- A profile can be in use while an app is open; the groups from before come back when the app quits
+- Rename profiles
+- Hold ⌘ in the bar to see the numbers that open the first nine icons
+- Searching finds Chinese, Japanese, Russian and other names by their sound in Latin letters
+- Choose the size of the icons in the bar
+- Optional: the bar starts with the icons you open most
+- Option-click the Barvane icon to show all icons, or hide them again
+- Show a hidden icon, such as Battery, once 20% battery or less is left
+- Optional second shortcut that shows all icons, or hides them again
+- Icons that switch something on or off, such as KeepingYouAwake, are done sooner
+- The bar opens sooner: what can wait is done after it shows
+- The bar reads app names and icons once instead of twice with every opening, and keeps small copies to use less memory
+- Fixed: after an icon's menu was closed by clicking the Barvane icon, the next click on it did nothing
+- Fixed: Install and Relaunch could hang after installing. If that happens while updating from 1.4.0, force quit Barvane; the new version is already installed and opens by itself
+
 ## 1.4.0
 
 - Profiles: save the current groups under a name and switch between them, by hand or automatically when a display or the power adapter is connected or removed
@@ -44,6 +61,23 @@ First public version.
 ---
 
 # 更新紀錄
+
+## 1.5.0
+
+- 設定檔可以在指定的 App 打開期間使用，App 結束後換回原本的分層
+- 設定檔可以重新命名
+- 在長條中按住 ⌘，會顯示前九個圖示的編號
+- 可以用拼音或羅馬字搜尋中文、日文、俄文等名稱
+- 可以選擇長條中的圖示大小
+- 可選：長條先顯示最常用的圖示
+- 按住 Option 點 Barvane 圖示，顯示所有圖示或重新隱藏
+- 電量剩 20% 以下時，自動顯示電池等隱藏的圖示
+- 可另外設定一組快速鍵，用來顯示或重新隱藏所有圖示
+- KeepingYouAwake 這類點一下就切換的圖示，會更快完成
+- 長條更快打開：可以晚點做的工作，等長條出現後才做
+- 打開長條時不再重複讀取 App 名稱和圖示，並只保留小尺寸圖示以節省記憶體
+- 修正：點 Barvane 圖示關掉某個圖示的選單後，下一次點擊沒有反應
+- 修正：「安裝並重新啟動」安裝後可能卡住。從 1.4.0 更新時如果遇到，請強制結束 Barvane，新版已經裝好，會自動打開
 
 ## 1.4.0
 

@@ -679,12 +679,14 @@ package enum PanelMetrics {
     package static let namedCell: CGFloat = 76
     package static let namedColumns = 10
 
-    package static func columns(named: Bool) -> Int { named ? namedColumns : columns }
+    package static func columns(named: Bool, size: BarIconSize = .regular) -> Int {
+        named ? namedColumns : size.columns
+    }
 
     /// The bar's width with this many icons, insets and gear included.
-    package static func barWidth(icons: Int, named: Bool = false) -> CGFloat {
-        let shown = CGFloat(min(max(icons, 1), columns(named: named)))
-        return shown * (named ? namedCell : cell) + (shown - 1) * spacing + gearSpacing + gearWidth + 2 * padding
+    package static func barWidth(icons: Int, named: Bool = false, size: BarIconSize = .regular) -> CGFloat {
+        let shown = CGFloat(min(max(icons, 1), columns(named: named, size: size)))
+        return shown * (named ? namedCell : size.cell) + (shown - 1) * spacing + gearSpacing + gearWidth + 2 * padding
     }
 }
 

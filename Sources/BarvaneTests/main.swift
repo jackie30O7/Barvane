@@ -39,6 +39,10 @@ let suites: [(name: String, run: @MainActor () -> Void)] = [
     ("profileTests", { profileTests() }),
     ("layoutSwitchTests", { layoutSwitchTests() }),
     ("linkTests", { linkTests() }),
+    ("appProfileSessionTests", { appProfileSessionTests() }),
+    ("renamingTests", { renamingTests() }),
+    ("appProfileTests", { appProfileTests() }),
+    ("barOptionTests", { barOptionTests() }),
     ("changelogTests", { changelogTests() }),
     ("updateInstallerTests", { updateInstallerTests() }),
     ("opensOnlyShownTests", { opensOnlyShownTests() }),
@@ -88,4 +92,5 @@ if passed == 0, failures == 0 {
     exit(1)
 }
 print(failures == 0 ? "\nall \(passed) passed" : "\n\(failures) failed, \(passed) passed")
+try? FileManager.default.removeItem(at: testDefaultsFolder)
 exit(failures == 0 ? 0 : 1)

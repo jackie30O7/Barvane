@@ -31,6 +31,12 @@ package final class Preferences {
         package static let searchesNeverShown = "searchesNeverShown"
         package static let checksForUpdates = "checksForUpdates"
         package static let showsNames = "showsNames"
+        package static let appProfile = "appProfile"
+        package static let leftAppProfiles = "leftAppProfiles"
+        package static let sortsByUse = "sortsByUse"
+        package static let useCounts = "useCounts"
+        package static let barIconSize = "barIconSize"
+        package static let showAllHotkey = "showAllHotkey"
         package static let hidesAgain = "hidesAgain"
         package static let lastSetup = "lastDisplayAndPower"
         package static let iconStyle = "iconStyle"
@@ -128,6 +134,41 @@ package final class Preferences {
         set { defaults.set(newValue, forKey: Key.searchesNeverShown) }
     }
 
+    /// The profile in use because its app is open.
+    package var appProfile: AppProfileSession? {
+        get { AppProfileSession(plist: defaults.dictionary(forKey: Key.appProfile)) }
+        set {
+            guard let newValue else { return defaults.removeObject(forKey: Key.appProfile) }
+            defaults.set(newValue.plist, forKey: Key.appProfile)
+        }
+    }
+
+    /// Profiles whose app is still open but which the user has switched away from.
+    package var leftAppProfiles: Set<String> {
+        get { Set((defaults.array(forKey: Key.leftAppProfiles) ?? []).compactMap { $0 as? String }) }
+        set {
+            guard !newValue.isEmpty else { return defaults.removeObject(forKey: Key.leftAppProfiles) }
+            defaults.set(newValue.sorted(), forKey: Key.leftAppProfiles)
+        }
+    }
+
+    /// The bar starts with the icons opened most. Off by default.
+    package var sortsByUse: Bool {
+        get { defaults.bool(forKey: Key.sortsByUse) }
+        set { defaults.set(newValue, forKey: Key.sortsByUse) }
+    }
+
+    /// How often each icon was opened from the bar. Stays on this Mac.
+    package var useCounts: UseCounts {
+        get { UseCounts(defaults.dictionary(forKey: Key.useCounts) as? [String: Int] ?? [:]) }
+        set { defaults.set(newValue.counts, forKey: Key.useCounts) }
+    }
+
+    package var barIconSize: BarIconSize {
+        get { defaults.string(forKey: Key.barIconSize).flatMap(BarIconSize.init(rawValue:)) ?? .regular }
+        set { defaults.set(newValue.rawValue, forKey: Key.barIconSize) }
+    }
+
     /// The bar shows each app's name under its icon. Off by default.
     package var showsNames: Bool {
         get { defaults.bool(forKey: Key.showsNames) }
@@ -180,7 +221,7 @@ package final class Preferences {
 
     /// Counts the names the Barvane icon has had (`IconPlace`).
     package var iconGeneration: Int {
-        get { max(0, defaults.integer(forKey: Key.iconGeneration)) }
+        get { min(max(0, defaults.integer(forKey: Key.iconGeneration)), 1_000_000_000) }
         set { defaults.set(newValue, forKey: Key.iconGeneration) }
     }
 
@@ -225,13 +266,26 @@ package final class Preferences {
     /// global shortcut wins over every app's own, so a default would silently take a
     /// combination (like ⇧⌘C, Inspect Element in browsers) away from apps people use.
     package var hotkey: KeyCombo? {
-        get { (defaults.object(forKey: Key.hotkey) as? [String: Any]).flatMap(KeyCombo.init(plist:)) }
-        set {
-            if let newValue {
-                defaults.set(newValue.plist, forKey: Key.hotkey)
-            } else {
-                defaults.removeObject(forKey: Key.hotkey)
-            }
+        get { hotkey(for: .bar) }
+        set { setHotkey(newValue, for: .bar) }
+    }
+
+    package func hotkey(for slot: ShortcutSlot) -> KeyCombo? {
+        (defaults.object(forKey: Self.key(slot)) as? [String: Any]).flatMap(KeyCombo.init(plist:))
+    }
+
+    package func setHotkey(_ combo: KeyCombo?, for slot: ShortcutSlot) {
+        if let combo {
+            defaults.set(combo.plist, forKey: Self.key(slot))
+        } else {
+            defaults.removeObject(forKey: Self.key(slot))
+        }
+    }
+
+    private static func key(_ slot: ShortcutSlot) -> String {
+        switch slot {
+        case .bar: Key.hotkey
+        case .showAll: Key.showAllHotkey
         }
     }
 

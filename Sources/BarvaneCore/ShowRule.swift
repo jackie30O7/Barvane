@@ -4,6 +4,8 @@ import Foundation
 package struct ShowRule: Hashable, Sendable, Identifiable {
     package enum Condition: Hashable, Sendable {
         case onBattery
+        /// On battery with `MacState.lowBattery` or less left.
+        case lowBattery
         case running(String)
     }
 
@@ -27,6 +29,8 @@ package struct ShowRule: Hashable, Sendable, Identifiable {
             self.init(item: item, condition: .running(app))
         } else if plist["power"] == "battery" {
             self.init(item: item, condition: .onBattery)
+        } else if plist["power"] == "low" {
+            self.init(item: item, condition: .lowBattery)
         } else {
             // A condition of a later version: never treated as another one.
             return nil
@@ -44,6 +48,7 @@ package struct ShowRule: Hashable, Sendable, Identifiable {
     var plist: [String: String] {
         switch condition {
         case .onBattery: ["item": item, "power": "battery"]
+        case .lowBattery: ["item": item, "power": "low"]
         case .running(let app): ["item": item, "app": app]
         }
     }
@@ -53,9 +58,14 @@ package struct ShowRule: Hashable, Sendable, Identifiable {
 package struct ShowConditions: Equatable, Sendable {
     package var hasExternalDisplay = false
     package var isOnBattery = false
+    package var isLowBattery = false
     package var running: Set<String> = []
 
-    package init(hasExternalDisplay: Bool = false, isOnBattery: Bool = false, running: Set<String> = []) {
+    package init(
+        hasExternalDisplay: Bool = false, isOnBattery: Bool = false, isLowBattery: Bool = false,
+        running: Set<String> = []
+    ) {
+        self.isLowBattery = isLowBattery
         self.hasExternalDisplay = hasExternalDisplay
         self.isOnBattery = isOnBattery
         self.running = running
@@ -75,6 +85,7 @@ package struct ShowConditions: Equatable, Sendable {
     private func holds(_ condition: ShowRule.Condition) -> Bool {
         switch condition {
         case .onBattery: isOnBattery
+        case .lowBattery: isLowBattery
         case .running(let app): running.contains(app)
         }
     }

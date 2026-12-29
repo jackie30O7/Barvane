@@ -105,6 +105,8 @@ A profile keeps the group of every icon Barvane knew when it was saved. Switchin
 
 A profile can be switched to by a change of display or power. It happens once, as the Mac changes, so another profile picked afterwards stays. Barvane looks 1.5 s after the last change, since displays come and go several times while a Mac is docked, and 6 s later for a display that is gone, which may only be slow to wake. While all icons are showing, or an icon is being opened, it waits. It remembers what it saw, so a change while it wasn't running counts at the next launch. If display and power change together, the display decides.
 
+A profile can also belong to an app. It is in use while that app is open, and the groups from before are saved and come back when the app quits. What the user moves meanwhile stays where they moved it, since Barvane compares every icon with where the profile had put it (`AppProfileSession`). If they switch to another profile, that one stays, and the app's profile has had its turn until the app opens again. A change of display or power waits for the app to quit. An export keeps the user's own groups.
+
 Any website can open a `barvane://` link (browsers ask first), so links can only open windows, show or hide the icons for now, and switch to a saved profile.
 
 ## Hovering

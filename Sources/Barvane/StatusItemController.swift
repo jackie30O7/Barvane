@@ -28,12 +28,15 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     private var awaitingActivation = false
     /// Watches key-downs while the panel is open (see `panelKey`).
     private var keyMonitor: Any?
+    /// Watches ⌘ while the panel is open, for the numbers on the icons.
+    private var modifierMonitor: Any?
     private let searchField = SearchTextField()
     /// The pointer rests on the icon: the bar opens in a moment.
     private var hoverOpening: Task<Void, Never>?
     /// The bar opened under the pointer: closes it once the pointer has left.
     private var hoverWatch: Task<Void, Never>?
     private var hoverOpened = Date.distantPast
+    private var missedClick = MissedClick()
     /// After a click the bar opens by hovering only once the pointer has left the icon.
     private var hoverNeedsExit = false
     private var exitWatch: Task<Void, Never>?
@@ -86,7 +89,12 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             guard let self else { return }
             if pages.isVisible(.permissions) { pages.show(.permissions) } else { showSettings() }
         }
-        HotkeyCenter.shared.onPress = { [weak self] in self?.hotkeyPressed() }
+        HotkeyCenter.shared.onPress = { [weak self] slot in
+            switch slot {
+            case .bar: self?.hotkeyPressed()
+            case .showAll: self?.controller.toggleShowAll()
+            }
+        }
         controller.takeKeyboard = { [weak self] in self?.takeKeyboard() }
         controller.showPanel = { [weak self] in self?.showReason() }
         controller.showMenuCopy = { [weak self] entries, request, choose in
@@ -100,6 +108,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         controller.onIconChange = { [weak self] in self?.icon?.pick(self?.pickedIcon) }
         updateToolTip()
         connectSearchField()
+        watchForMissedClicks()
 
         outsideClicks = OutsideClickWatcher(
             insideFrames: { [weak self] in
@@ -230,7 +239,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         searchField.stopEditing()
         lastClose = Date()
         controller.panelClosed()
-        controller.isRecordingHotkey = false
+        controller.recordingSlot = nil
         if !controller.isAddingAccess { popover.behavior = .transient }
         giveKeyboardBack()
         keepIconAtRight()
@@ -266,11 +275,19 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             guard let self else { return event }
             return panelKey(event) ? nil : event
         }
+        modifierMonitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
+            let held = event.modifierFlags.intersection([.command, .control, .option, .shift])
+            self?.controller.commandKey(isDown: held == .command)
+            return event
+        }
     }
 
     private func stopKeyMonitor() {
         if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
         keyMonitor = nil
+        if let modifierMonitor { NSEvent.removeMonitor(modifierMonitor) }
+        modifierMonitor = nil
+        controller.commandKey(isDown: false)
     }
 
     /// Returns true when the panel used the key; false lets it go on to the search field.
@@ -443,14 +460,39 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         }
     }
 
+    /// See `MissedClick`. A monitor for Barvane's own events: it costs nothing between clicks.
+    private func watchForMissedClicks() {
+        _ = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp]) { [weak self] event in
+            guard let self, let button = statusItem.button, event.window === button.window else { return event }
+            if event.type == .leftMouseDown {
+                missedClick.down(
+                    closesBar: popover.isShown || Date().timeIntervalSince(lastClose) < Self.reopenGuard)
+            } else {
+                // After AppKit handled this event, too.
+                nextTurn { [self] in
+                    guard missedClick.isMissed() else { return }
+                    logger.info("a click on the icon came without its action")
+                    clicked(button)
+                }
+            }
+            return event
+        }
+    }
+
     @objc private func clicked(_ sender: NSStatusBarButton) {
+        missedClick.handled()
         hoverOpening?.cancel()
         hoverNeedsExit = pointerIsOnIcon
         // On macOS 27 a status item click can arrive without a current event; treat it as
         // a left click.
         let event = NSApp.currentEvent
-        let isRightClick = event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true
-        if isRightClick {
+        // The event macOS 27 hands on may come without its modifiers: ask the keyboard, too.
+        let held = NSEvent.modifierFlags.union(event?.modifierFlags ?? [])
+        let isRightClick = event?.type == .rightMouseUp || held.contains(.control)
+        if !isRightClick, held.contains(.option) {
+            if popover.isShown { popover.performClose(nil) }
+            controller.toggleShowAll()
+        } else if isRightClick {
             if popover.isShown { popover.performClose(nil) }
             showMenu(from: sender)
         } else {
@@ -508,12 +550,14 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             }
             menu.addItem(.separator())
         }
-        if controller.isPaused {
-            menu.addItem(withTitle: String(localized: "Hide Icons Again"), action: #selector(resume), keyEquivalent: "")
-                .target = self
-        } else {
-            menu.addItem(withTitle: String(localized: "Show All Icons"), action: #selector(pause), keyEquivalent: "")
-                .target = self
+        let showAll = menu.addItem(
+            withTitle: controller.isPaused
+                ? String(localized: "Hide Icons Again") : String(localized: "Show All Icons"),
+            action: controller.isPaused ? #selector(resume) : #selector(pause), keyEquivalent: "")
+        showAll.target = self
+        if let shortcut = controller.hotkeys[.showAll] {
+            showAll.keyEquivalent = shortcut.menuKeyEquivalent
+            showAll.keyEquivalentModifierMask = shortcut.modifierFlags
         }
         if !controller.profiles.isEmpty, controller.canSwitchLayout {
             let profiles = NSMenu()
@@ -609,6 +653,8 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         let start = ProcessInfo.processInfo.systemUptime
         let selected = menu.popUp(positioning: nil, at: NSPoint(x: at.x, y: y), in: view)
         let elapsed = ProcessInfo.processInfo.systemUptime - start
+        // The menu took the message that ⌘ was let go.
+        controller.commandKey(isDown: NSEvent.modifierFlags.contains(.command))
         guard popover.isShown else { return false }
         outsideClicks?.start()
         return MenuCopy.mayHaveLostTracking(
@@ -665,7 +711,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     /// Chosen by the user, so it looks at once. A link only opens the window.
     private func showUpdates() {
         show(.updates)
-        if controller.updateChecker.offered == nil { controller.updateChecker.check() }
+        controller.updateChecker.check()
     }
 
     /// The menu is still closing: open the window once it is gone.

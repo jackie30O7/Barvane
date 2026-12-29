@@ -22,11 +22,20 @@ func section(_ title: String) {
     print("\n— \(title)")
 }
 
+/// Gone with the temporary files of macOS if a run is cut short.
+let testDefaultsFolder: URL = {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("barvane-tests-\(UUID().uuidString)")
+    try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    return folder
+}()
+
 /// Runs `body` with a throwaway defaults domain, removed afterwards, so tests never read
 /// or write the real settings.
 @MainActor
 func withTestDefaults(_ body: (UserDefaults, Preferences) -> Void) {
-    let suite = "app.barvane.tests.\(UUID().uuidString)"
+    // A path instead of a name: the file is there and not in ~/Library/Preferences, where macOS
+    // leaves an empty one behind even after its domain is removed.
+    let suite = testDefaultsFolder.appendingPathComponent(UUID().uuidString).path
     guard let defaults = UserDefaults(suiteName: suite) else { return check(false, "test defaults suite") }
     defer { defaults.removePersistentDomain(forName: suite) }
     body(defaults, Preferences(defaults: defaults, domain: suite))

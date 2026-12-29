@@ -22,6 +22,9 @@ package struct SettingsFile: Equatable, Sendable {
     package var iconStyle = IconStyle.vane
     package var iconImage: Data?
     package var hotkey: KeyCombo?
+    package var showAllHotkey: KeyCombo?
+    package var barIconSize = BarIconSize.regular
+    package var sortsByUse = false
 
     package init(layout: IconLayout) { self.layout = layout }
 
@@ -33,10 +36,12 @@ package struct SettingsFile: Equatable, Sendable {
             "showsNotRunningApps": showsNotRunningApps, "opensOnHover": opensOnHover,
             "showsNames": showsNames, "hideNewAppsAlways": hideNewAppsAlways,
             "searchesNeverShown": searchesNeverShown, "hidesAgain": hidesAgain,
-            "iconStyle": iconStyle.rawValue,
+            "iconStyle": iconStyle.rawValue, "barIconSize": barIconSize.rawValue,
+            "sortsByUse": sortsByUse,
         ]
         root["iconImage"] = iconImage?.base64EncodedString()
         root["hotkey"] = hotkey?.plist
+        root["showAllHotkey"] = showAllHotkey?.plist
         return try JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys])
     }
 
@@ -56,6 +61,7 @@ package struct SettingsFile: Equatable, Sendable {
         showsNotRunningApps = flag("showsNotRunningApps")
         opensOnHover = flag("opensOnHover")
         showsNames = flag("showsNames")
+        sortsByUse = flag("sortsByUse")
         hideNewAppsAlways = flag("hideNewAppsAlways")
         searchesNeverShown = flag("searchesNeverShown")
         hidesAgain = flag("hidesAgain")
@@ -64,5 +70,7 @@ package struct SettingsFile: Equatable, Sendable {
         let style = (root["iconStyle"] as? String).flatMap(IconStyle.init(rawValue:)) ?? .vane
         iconStyle = style == .custom && iconImage == nil ? .vane : style
         hotkey = (root["hotkey"] as? [String: Any]).flatMap(KeyCombo.init(plist:))
+        showAllHotkey = (root["showAllHotkey"] as? [String: Any]).flatMap(KeyCombo.init(plist:))
+        barIconSize = (root["barIconSize"] as? String).flatMap(BarIconSize.init(rawValue:)) ?? .regular
     }
 }

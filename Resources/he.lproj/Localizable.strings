@@ -290,3 +290,17 @@
 "Set Up Barvane" = "הגדרת Barvane";
 "Couldn’t install the update." = "לא ניתן להתקין את העדכון";
 "Check for Updates…" = "בדיקת עדכונים…";
+"Shortcut to show or hide all icons" = "קיצור להצגה או להסתרה של כל הסמלים";
+"Works in any app. Click the box, then press the keys." = "פועל בכל יישום. יש ללחוץ על התיבה ואז על המקשים.";
+"Icon size in the bar" = "גודל הסמלים בסרגל";
+"Small" = "קטן";
+"Medium" = "בינוני";
+"Large" = "גדול";
+"With 20% battery or less" = "כשנותרו 20% סוללה או פחות";
+"Show the most used icons first in the bar" = "הצגת הסמלים השימושיים ביותר תחילה בסרגל";
+"Option-click" = "לחיצה עם מקש Option";
+"Show all icons, or hide them again" = "הצגת כל הסמלים או הסתרתם מחדש";
+"Rename…" = "שינוי שם…";
+"Rename" = "שינוי שם";
+"New name for “%@”" = "שם חדש עבור \"%@\"";
+"This name is empty or belongs to another profile." = "השם ריק או שייך לפרופיל אחר.";

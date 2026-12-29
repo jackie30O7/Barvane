@@ -290,3 +290,17 @@
 "Set Up Barvane" = "Configurer Barvane";
 "Couldn’t install the update." = "Impossible d’installer la mise à jour";
 "Check for Updates…" = "Rechercher des mises à jour…";
+"Shortcut to show or hide all icons" = "Raccourci pour afficher ou masquer toutes les icônes";
+"Works in any app. Click the box, then press the keys." = "Fonctionne dans toutes les apps. Cliquez sur la case, puis appuyez sur les touches.";
+"Icon size in the bar" = "Taille des icônes dans la barre";
+"Small" = "Petite";
+"Medium" = "Moyenne";
+"Large" = "Grande";
+"With 20% battery or less" = "Avec 20 % de batterie ou moins";
+"Show the most used icons first in the bar" = "Afficher d’abord les icônes les plus utilisées dans la barre";
+"Option-click" = "Option-clic";
+"Show all icons, or hide them again" = "Afficher toutes les icônes ou les masquer à nouveau";
+"Rename…" = "Renommer…";
+"Rename" = "Renommer";
+"New name for “%@”" = "Nouveau nom pour « %@ »";
+"This name is empty or belongs to another profile." = "Ce nom est vide ou appartient à un autre profil.";

@@ -54,7 +54,8 @@ struct PanelView: View {
         guard isReady, !controller.isPaused, controller.canSearch else { return PanelMetrics.width }
         // While searching, wide enough for everything a search can find: the arrow keys count on it.
         let icons = controller.panelEntries.count + (isSearchFieldShown ? controller.searchOnlyEntries.count : 0)
-        let bar = PanelMetrics.barWidth(icons: icons, named: controller.showsNames)
+        let bar = PanelMetrics.barWidth(
+            icons: icons, named: controller.showsNames, size: controller.barIconSize)
         return isBarOnly ? bar : max(bar, PanelMetrics.width)
     }
 
@@ -161,6 +162,8 @@ struct PanelView: View {
             EmptyShelf(controller: controller)
         } else {
             IconGrid(controller: controller, open: open, cellMoved: cellMoved)
+                // The gear stays level with the first row, whatever its size.
+                .alignmentGuide(.panelFirstRow) { [middle = controller.barIconSize.cell / 2] in $0[.top] + middle }
         }
     }
 }
@@ -301,6 +304,9 @@ private struct IconGrid: View {
                     } label: {
                         cell(entry)
                             .background(plate(entry, at: position), in: RoundedRectangle(cornerRadius: 6))
+                            .overlay(alignment: .bottomTrailing) {
+                                if controller.showsNumbers, position < 9 { NumberBadge(number: position + 1) }
+                            }
                     }
                     .buttonStyle(.borderless)
                     .focusable(false)
@@ -331,7 +337,8 @@ private struct IconGrid: View {
     }
 
     @ViewBuilder private func cell(_ entry: ShelfController.PanelEntry) -> some View {
-        let icon = ItemIcon(icon: entry.icon, isRunning: entry.isRunning).padding(PanelMetrics.iconPadding)
+        let icon = ItemIcon(icon: entry.icon, isRunning: entry.isRunning, size: controller.barIconSize.icon)
+            .padding(PanelMetrics.iconPadding)
         if controller.showsNames {
             VStack(spacing: 0) {
                 icon
@@ -357,6 +364,20 @@ private struct IconGrid: View {
         // pointer may already be on the copy.
         if controller.menuCopySession?.itemID == entry.id { return .primary.opacity(0.08) }
         return hovered == entry.id && !controller.isBusy ? .primary.opacity(0.08) : .clear
+    }
+}
+
+/// The number that opens an icon together with ⌘.
+private struct NumberBadge: View {
+    let number: Int
+
+    var body: some View {
+        Text(verbatim: "\(number)")
+            .font(.system(size: 10, weight: .bold).monospacedDigit())
+            .foregroundStyle(.white)
+            .frame(width: 14, height: 14)
+            .background(Color.accentColor, in: Circle())
+            .accessibilityHidden(true)
     }
 }
 

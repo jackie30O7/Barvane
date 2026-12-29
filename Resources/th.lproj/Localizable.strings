@@ -290,3 +290,17 @@
 "Set Up Barvane" = "ตั้งค่า Barvane";
 "Couldn’t install the update." = "ไม่สามารถติดตั้งอัปเดตได้";
 "Check for Updates…" = "ตรวจหาอัปเดต…";
+"Shortcut to show or hide all icons" = "ปุ่มลัดสำหรับแสดงหรือซ่อนไอคอนทั้งหมด";
+"Works in any app. Click the box, then press the keys." = "ใช้ได้ในทุกแอป คลิกที่กล่อง แล้วกดปุ่ม";
+"Icon size in the bar" = "ขนาดไอคอนในแถบ";
+"Small" = "เล็ก";
+"Medium" = "กลาง";
+"Large" = "ใหญ่";
+"With 20% battery or less" = "เมื่อแบตเตอรี่เหลือ 20% หรือน้อยกว่า";
+"Show the most used icons first in the bar" = "แสดงไอคอนที่ใช้บ่อยที่สุดก่อนในแถบ";
+"Option-click" = "คลิกพร้อมกดปุ่ม Option";
+"Show all icons, or hide them again" = "แสดงไอคอนทั้งหมด หรือซ่อนอีกครั้ง";
+"Rename…" = "เปลี่ยนชื่อ…";
+"Rename" = "เปลี่ยนชื่อ";
+"New name for “%@”" = "ชื่อใหม่สำหรับ “%@”";
+"This name is empty or belongs to another profile." = "ชื่อว่างเปล่าหรือเป็นของโปรไฟล์อื่น";

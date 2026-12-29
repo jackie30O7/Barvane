@@ -225,6 +225,8 @@ package final class ItemPresser: Sendable {
     /// a row, mean the reveal animation has settled.
     static let equalRepeatsNeeded = 2
     static let openTimeout: TimeInterval = 1.0
+    /// Part of it, after which the icon's own text is read (`runInPlace`).
+    static let firstLook: TimeInterval = 0.25
     /// Second look for a popover after a slow (blocking) press.
     static let quickLook: TimeInterval = 0.1
     /// A press that blocked at least this long tracked a menu (NSMenu blocks AXPress).
@@ -319,7 +321,16 @@ package final class ItemPresser: Sendable {
         // A press that blocked tracked an NSMenu (closed by now) or hit a hung app.
         let blocked = elapsed >= menuTrackingThreshold
         let timeout = blocked ? quickLook : (success ? openTimeout : 0)
-        switch env.shownAfterPress(item.pid, excluding: before, wasFrontmost: wasFrontmost, timeout: timeout) {
+        let look = { (seconds: TimeInterval) in
+            env.shownAfterPress(item.pid, excluding: before, wasFrontmost: wasFrontmost, timeout: seconds)
+        }
+        // An icon that switches something on or off says so at once: no need to wait for a window.
+        var shown = look(min(timeout, blocked ? timeout : firstLook))
+        if case .nothing = shown, success, !blocked {
+            if saysSwitched(from: text, to: env.itemText(item)) { return .opened }
+            shown = look(timeout - firstLook)
+        }
+        switch shown {
         case .windows(let windows):
             env.waitUntilClosed(windows, pid: item.pid)
             return .opened
@@ -330,9 +341,26 @@ package final class ItemPresser: Sendable {
             if blocked { return success ? .opened : .noResponse }
             // An icon that switches something on or off shows nothing but says so in its text
             // (KeepingYouAwake). Pressing it again would switch it back.
-            if success, env.itemText(item) != text { return .opened }
+            if success, saysSwitched(from: text, to: env.itemText(item)) { return .opened }
             return .nothingShown(PressSnapshot(windows: before, wasFrontmost: wasFrontmost))
         }
+    }
+
+    /// Whether an icon's text says that the press switched something. A speed, a percentage or a
+    /// timer in it changes all the time and says nothing.
+    static func saysSwitched(from old: [String], to new: [String]) -> Bool {
+        func words(_ texts: [String]) -> [[Substring]] {
+            texts.map { text in
+                var afterNumber = false
+                return text.split(whereSeparator: \.isWhitespace).filter { word in
+                    let isNumber = word.contains(where: \.isNumber)
+                    // "12 KB/s": the unit goes with its number.
+                    defer { afterNumber = isNumber }
+                    return !isNumber && !(afterNumber && word.count <= 4)
+                }
+            }
+        }
+        return words(old) != words(new)
     }
 
     /// `oneDeliveredPress`: an AXPress the item took and that showed nothing ends the press

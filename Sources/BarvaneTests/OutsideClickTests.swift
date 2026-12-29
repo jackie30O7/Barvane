@@ -32,6 +32,18 @@ final class FakeClickSource: ClickSource {
 
 @MainActor
 func outsideClickTests() {
+    section("MissedClick")
+    var click = MissedClick()
+    check(!click.isMissed(), "nothing pressed, nothing missed")
+    click.down(closesBar: false)
+    click.handled()
+    check(!click.isMissed(), "a click with its action is not acted on twice")
+    click.down(closesBar: false)
+    check(click.isMissed(), "a click without its action is noticed")
+    check(!click.isMissed(), "once")
+    click.down(closesBar: true)
+    check(!click.isMissed(), "a click that closes the bar doesn't open it again")
+
     let panel = CGRect(x: 1000, y: 600, width: 300, height: 200)
     let icon = CGRect(x: 1100, y: 870, width: 30, height: 24)
     let insidePanel = CGPoint(x: 1150, y: 700)

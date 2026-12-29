@@ -376,6 +376,14 @@ func presserTests() {
     }
     do {
         let env = ScriptedEnvironment()
+        env.textAfterPress = ["Off 12 KB/s"]
+        guard case .nothingShown = ItemPresser.runInPlace(item, env: env) else {
+            return check(false, "a number that changes by itself is no answer to the press")
+        }
+        check(true, "a number that changes by itself is no answer to the press")
+    }
+    do {
+        let env = ScriptedEnvironment()
         env.inPlaceResult = (false, 60)
         check(ItemPresser.runInPlace(item, env: env) == .noResponse, "blocked and failed: the app hangs")
         check(env.inPlacePresses == 1, "a hung app is not pressed again")
@@ -385,7 +393,7 @@ func presserTests() {
         guard case .nothingShown(let snapshot) = ItemPresser.runInPlace(item, env: env) else {
             return check(false, "nothing shows: needs drawing first")
         }
-        check(env.shownTimeouts == [1.0] && env.inPlacePresses == 1, "waits the open timeout once, one press")
+        check(env.shownTimeouts == [0.25, 0.75] && env.inPlacePresses == 1, "waits the open timeout once, one press")
         check(env.closedWaits.isEmpty, "nothing to wait for")
         env.windows.insert(99)
         let late = ItemPresser.run(item, preferred: .accessibility, after: snapshot, env: env)
@@ -430,7 +438,7 @@ func presserTests() {
         }
         _ = ItemPresser.run(item, preferred: .accessibility, after: snapshot, env: env)
         check(
-            env.shownFrontmost == [true, true],
+            env.shownFrontmost == [true, true, true],
             "the late check knows the app was already in front, so being in front isn't taken as opened")
     }
     do {

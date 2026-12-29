@@ -20,6 +20,7 @@ final class UpdateChecker {
     private(set) var state = State.idle
     /// What the version on offer brings, once it could be read.
     private(set) var news: [Changelog.Entry] = []
+    private var lastOffer: String?
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var daily: NSBackgroundActivityScheduler?
     @ObservationIgnored private let prefs: Preferences
@@ -44,7 +45,9 @@ final class UpdateChecker {
     var offered: String? {
         switch state {
         case .available(let version), .installing(let version), .notInstalled(let version, _): version
-        case .idle, .checking, .upToDate, .failed: nil
+        // A check that fails doesn't take back what an earlier one found.
+        case .checking, .failed: lastOffer
+        case .idle, .upToDate: nil
         }
     }
 
@@ -68,6 +71,7 @@ final class UpdateChecker {
 
     func check() {
         guard state != .checking, !isInstalling else { return }
+        lastOffer = offered
         state = .checking
         task = Task {
             let answer = await Self.ask()
@@ -82,6 +86,7 @@ final class UpdateChecker {
     /// An answer is only shown until its window closes: tomorrow it may be wrong. A version on
     /// offer stays.
     func reset() {
+        if case .failed = state, let lastOffer { return state = .available(lastOffer) }
         guard offered == nil else { return }
         task?.cancel()
         state = .idle
@@ -91,10 +96,12 @@ final class UpdateChecker {
         guard let version = offered, !isInstalling, let archive = UpdateCheck.archive(version) else { return }
         state = .installing(version)
         task = Task {
-            let reason = await Self.install(archive, version: version)
+            // Already in place if only the restart failed.
+            let reason =
+                Self.versionOnDisk == version ? Self.relaunch() : await Self.install(archive, version: version)
             guard let reason else {
                 // Quitting brings the icons back first; the new version hides them again.
-                NSApp.terminate(nil)
+                NSApp.terminateFromTask()
                 return
             }
             logger.error("update not installed: \(reason, privacy: .public)")
@@ -160,7 +167,17 @@ final class UpdateChecker {
         }
         LSRegisterURL(app as CFURL, true)
         logger.info("installed \(version, privacy: .public), relaunching")
-        return AppMover.relaunch(app)
+        return relaunch()
+    }
+
+    /// `Bundle` still knows the version that is running.
+    private static var versionOnDisk: String? {
+        let plist = Bundle.main.bundleURL.appendingPathComponent("Contents/Info.plist")
+        return NSDictionary(contentsOf: plist)?["CFBundleShortVersionString"] as? String
+    }
+
+    private static func relaunch() -> String? {
+        AppMover.relaunch(Bundle.main.bundleURL)
             ? nil : String(localized: "The new version is installed. Quit Barvane and open it again.")
     }
 }

@@ -28,7 +28,7 @@ codesign --force --options runtime --timestamp=none -s "$IDENTITY" "$APP"
 codesign --verify --strict "$APP"
 # 只讓系統認得安裝好的那一份，否則 Barvane 會判定有兩份而停止隱藏
 "$LSREGISTER" -u "$APP" >/dev/null 2>&1 || true
-echo "完成：$APP（簽章：$IDENTITY）"
+echo "完成：${APP}（簽章：${IDENTITY}）"
 
 if [[ "${1:-}" == "--release" ]]; then
   # 磁碟映像檔：App 加上「應用程式」的捷徑，拖一下就裝好
@@ -44,7 +44,7 @@ if [[ "${1:-}" == "--release" ]]; then
   # 給 App 內「安裝並重新啟動」用的壓縮檔
   rm -f build/Barvane.zip
   ditto -c -k --norsrc --noextattr --noqtn --keepParent "$APP" build/Barvane.zip
-  echo "發佈用：$DMG、build/Barvane.zip"
+  echo "發佈用：${DMG}、build/Barvane.zip"
 fi
 
 [[ "${1:-}" == "--install" ]] || exit 0
@@ -60,5 +60,11 @@ ditto "$APP" "$STAGE"
 rm -rf "$DEST"
 mv "$STAGE" "$DEST"
 "$LSREGISTER" -f "$DEST"
-open "$DEST"
+# 系統忙碌時，剛換好的 App 偶爾打不開：確認真的在執行，沒有就再試
+for _ in {1..6}; do
+  open "$DEST" || true
+  sleep 1.5
+  pgrep -xq Barvane && break
+done
+pgrep -xq Barvane || { echo "已安裝，但沒有成功打開：$DEST" >&2; exit 1; }
 echo "已安裝並啟動：$DEST"

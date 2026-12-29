@@ -17,6 +17,8 @@ package struct IconLayout: Equatable, Sendable {
         bar = hidden.subtracting(never).intersection(known)
     }
 
+    package func group(of id: String) -> IconTier { never.contains(id) ? .never : bar.contains(id) ? .bar : .shown }
+
     /// The groups after switching to this layout.
     package func applied(hidden: Set<String>, never old: Set<String>) -> (hidden: Set<String>, never: Set<String>) {
         let known = Set(order)
@@ -27,6 +29,11 @@ package struct IconLayout: Equatable, Sendable {
     /// Whether every icon the layout knows is in its group right now.
     package func matches(hidden: Set<String>, never old: Set<String>) -> Bool {
         applied(hidden: hidden, never: old) == (hidden, old.intersection(hidden))
+    }
+
+    package func mapped(_ row: (String) -> String) -> IconLayout {
+        IconLayout(
+            order: order.map(row), hidden: Set(bar.map(row)).union(never.map(row)), never: Set(never.map(row)))
     }
 
     /// Apps that share one switch go together: a member the layout doesn't know joins the others.
@@ -62,13 +69,16 @@ package struct Profile: Equatable, Sendable, Identifiable {
     package let layout: IconLayout
     /// When Barvane switches to it by itself; nil: only when the user does.
     package var trigger: ProfileTrigger?
+    /// In use while this app is open; the groups from before come back when it quits.
+    package var app: String?
     package var id: String { name }
 
-    package init?(name: String, layout: IconLayout, trigger: ProfileTrigger? = nil) {
+    package init?(name: String, layout: IconLayout, trigger: ProfileTrigger? = nil, app: String? = nil) {
         guard let name = Self.clean(name) else { return nil }
         self.name = name
         self.layout = layout
         self.trigger = trigger
+        self.app = app.flatMap { Preferences.isValidBundleID($0) ? $0 : nil }
     }
 
     package static func clean(_ name: String) -> String? {
@@ -106,21 +116,45 @@ package struct Profile: Equatable, Sendable, Identifiable {
         }
     }
 
+    /// Gives a profile another name in its place; nil when there is none, or another has it.
+    package static func renaming(_ old: String, to new: String, in profiles: [Profile]) -> [Profile]? {
+        guard let name = clean(new), let index = profiles.firstIndex(where: { $0.name == old }),
+            !profiles.contains(where: { $0.name != old && $0.isNamed(name) }),
+            let renamed = Profile(
+                name: name, layout: profiles[index].layout, trigger: profiles[index].trigger, app: profiles[index].app)
+        else { return nil }
+        var next = profiles
+        next[index] = renamed
+        return next
+    }
+
+    /// The first profile, in the user's order, whose app is open.
+    package static func forApps(_ running: Set<String>, in profiles: [Profile]) -> Profile? {
+        profiles.first { $0.app.map(running.contains) ?? false }
+    }
+
     static func list(plist: Any?) -> [Profile] {
         (plist as? [Any] ?? []).prefix(maxCount).reduce(into: []) { profiles, entry in
             guard let entry = entry as? [String: Any], let name = entry["name"] as? String,
                 let layout = IconLayout(plist: entry["layout"]),
                 let profile = Profile(
                     name: name, layout: layout,
-                    trigger: (entry["when"] as? String).flatMap(ProfileTrigger.init(rawValue:)))
+                    trigger: (entry["when"] as? String).flatMap(ProfileTrigger.init(rawValue:)),
+                    app: entry["app"] as? String)
             else { return }
-            profiles = saving(profile, in: profiles)
+            var single = profile
+            // One profile a trigger, as in the settings: the first keeps it.
+            if single.trigger != nil, profiles.contains(where: { $0.trigger == single.trigger && !$0.isNamed(name) }) {
+                single.trigger = nil
+            }
+            profiles = saving(single, in: profiles)
         }
     }
 
     var plist: [String: Any] {
         var plist: [String: Any] = ["name": name, "layout": layout.plist]
         plist["when"] = trigger?.rawValue
+        plist["app"] = app
         return plist
     }
 }

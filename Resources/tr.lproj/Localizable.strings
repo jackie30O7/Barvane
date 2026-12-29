@@ -290,3 +290,17 @@
 "Set Up Barvane" = "Barvane’i Kur";
 "Couldn’t install the update." = "Güncelleme yüklenemedi";
 "Check for Updates…" = "Güncellemeleri Denetle…";
+"Shortcut to show or hide all icons" = "Tüm simgeleri gösterme veya gizleme kestirmesi";
+"Works in any app. Click the box, then press the keys." = "Her uygulamada çalışır. Kutuyu tıklayın, sonra tuşlara basın.";
+"Icon size in the bar" = "Çubuktaki simge boyutu";
+"Small" = "Küçük";
+"Medium" = "Orta";
+"Large" = "Büyük";
+"With 20% battery or less" = "Pil %20 veya daha azken";
+"Show the most used icons first in the bar" = "Çubukta önce en çok kullanılan simgeleri göster";
+"Option-click" = "Option tuşuyla tıklama";
+"Show all icons, or hide them again" = "Tüm simgeleri göster veya yeniden gizle";
+"Rename…" = "Yeniden Adlandır…";
+"Rename" = "Yeniden Adlandır";
+"New name for “%@”" = "“%@” için yeni ad";
+"This name is empty or belongs to another profile." = "Ad boş veya başka bir profile ait.";

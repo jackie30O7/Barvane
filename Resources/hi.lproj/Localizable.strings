@@ -290,3 +290,17 @@
 "Set Up Barvane" = "Barvane सेट अप करें";
 "Couldn’t install the update." = "अपडेट इंस्टॉल नहीं हो सका";
 "Check for Updates…" = "अपडेट जाँचें…";
+"Shortcut to show or hide all icons" = "सभी आइकॉन दिखाने या छिपाने का शॉर्टकट";
+"Works in any app. Click the box, then press the keys." = "किसी भी ऐप में काम करता है। बॉक्स पर क्लिक करें, फिर कुंजियाँ दबाएँ।";
+"Icon size in the bar" = "बार में आइकॉन का आकार";
+"Small" = "छोटा";
+"Medium" = "मध्यम";
+"Large" = "बड़ा";
+"With 20% battery or less" = "बैटरी 20% या कम होने पर";
+"Show the most used icons first in the bar" = "बार में सबसे ज़्यादा इस्तेमाल होने वाले आइकॉन पहले दिखाएँ";
+"Option-click" = "Option दबाकर क्लिक";
+"Show all icons, or hide them again" = "सभी आइकॉन दिखाएँ या फिर से छिपाएँ";
+"Rename…" = "नाम बदलें…";
+"Rename" = "नाम बदलें";
+"New name for “%@”" = "“%@” के लिए नया नाम";
+"This name is empty or belongs to another profile." = "नाम खाली है या किसी अन्य प्रोफ़ाइल का है।";

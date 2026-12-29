@@ -5,6 +5,15 @@ import os
 
 private let logger = Log.logger("install")
 
+extension NSApplication {
+    /// Quits from a task. Quitting waits for the icons to come back, and while it waits, macOS
+    /// runs no other task as long as this one hasn't ended: it would wait forever.
+    @MainActor
+    func terminateFromTask() {
+        RunLoop.main.perform { MainActor.assumeIsolated { NSApp.terminate(nil) } }
+    }
+}
+
 /// Moves Barvane into /Applications and reopens it from there, so that a copy opened
 /// from Downloads works without the user doing anything (see `InstallLocation`).
 @MainActor
@@ -215,13 +224,24 @@ enum AppMover {
         process.waitUntilExit()
     }
 
+    /// `open` can fail while macOS is busy, just after the app was replaced: then again, until it
+    /// runs. $0: this process, $1: the app.
+    private static let reopenScript = #"""
+        while /bin/kill -0 "$0" 2>/dev/null; do /bin/sleep 0.2; done
+        for try in 1 2 3 4 5 6; do
+            /usr/bin/open "$1"
+            /bin/sleep 1.5
+            /usr/bin/pgrep -xq Barvane && exit 0
+        done
+        """#
+
     /// Opens the installed copy only after this process is gone, so two copies never
     /// switch icons at once.
     static func relaunch(_ app: URL) -> Bool {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/sh")
         process.arguments = [
-            "-c", #"while /bin/kill -0 "$0" 2>/dev/null; do /bin/sleep 0.2; done; exec /usr/bin/open "$1""#,
+            "-c", reopenScript,
             String(ProcessInfo.processInfo.processIdentifier), app.path,
         ]
         return (try? process.run()) != nil

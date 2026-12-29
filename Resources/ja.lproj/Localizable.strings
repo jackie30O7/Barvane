@@ -290,3 +290,17 @@
 "Set Up Barvane" = "Barvane の設定";
 "Couldn’t install the update." = "アップデートをインストールできませんでした";
 "Check for Updates…" = "アップデートを確認…";
+"Shortcut to show or hide all icons" = "すべてのアイコンの表示／非表示のショートカット";
+"Works in any app. Click the box, then press the keys." = "どのアプリでも使えます。ボックスをクリックしてからキーを押してください。";
+"Icon size in the bar" = "バーのアイコンのサイズ";
+"Small" = "小";
+"Medium" = "中";
+"Large" = "大";
+"With 20% battery or less" = "バッテリー残量が20%以下のとき";
+"Show the most used icons first in the bar" = "よく使うアイコンをバーの先頭に表示";
+"Option-click" = "Optionキーを押しながらクリック";
+"Show all icons, or hide them again" = "すべてのアイコンを表示、または再び隠す";
+"Rename…" = "名称変更…";
+"Rename" = "名称変更";
+"New name for “%@”" = "“%@”の新しい名前";
+"This name is empty or belongs to another profile." = "名前が空か、ほかのプロファイルで使われています。";

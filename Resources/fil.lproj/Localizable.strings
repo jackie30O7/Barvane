@@ -290,3 +290,17 @@
 "Set Up Barvane" = "I-set Up ang Barvane";
 "Couldn’t install the update." = "Hindi ma-install ang update";
 "Check for Updates…" = "Tingnan ang mga Update…";
+"Shortcut to show or hide all icons" = "Shortcut para ipakita o itago ang lahat ng icon";
+"Works in any app. Click the box, then press the keys." = "Gumagana sa kahit anong app. I-click ang kahon, saka pindutin ang mga key.";
+"Icon size in the bar" = "Laki ng icon sa bar";
+"Small" = "Maliit";
+"Medium" = "Katamtaman";
+"Large" = "Malaki";
+"With 20% battery or less" = "Kapag 20% o mas mababa ang baterya";
+"Show the most used icons first in the bar" = "Ipakita muna sa bar ang mga pinakaginagamit na icon";
+"Option-click" = "Option-click";
+"Show all icons, or hide them again" = "Ipakita ang lahat ng icon, o itago ulit";
+"Rename…" = "Palitan ang Pangalan…";
+"Rename" = "Palitan ang Pangalan";
+"New name for “%@”" = "Bagong pangalan para sa “%@”";
+"This name is empty or belongs to another profile." = "Walang laman ang pangalan o ginagamit na ng ibang profile.";

@@ -22,6 +22,10 @@ func profileTests() {
     let away = IconLayout(order: ["docker"], hidden: ["docker"], never: ["docker"]).expanded(
         groups: [["docker", "helper"]])
     check(away.never == ["docker", "helper"] && away.bar.isEmpty, "always hidden together")
+    let row = { (id: String) in id == "helper" ? "docker" : id }
+    let hides = IconLayout(order: ["docker", "a"], hidden: ["docker"], never: [])
+    check(
+        hides.mapped(row).matches(hidden: Set(["docker", "helper"].map(row)), never: []), "in use with the helper, too")
 
     section("Profile: names")
     check(Profile(name: "  \n ", layout: layout) == nil, "a name is needed")
@@ -53,6 +57,10 @@ func profileTests() {
     file.opensOnHover = true
     file.showsNames = true
     file.hidesAgain = true
+    file.barIconSize = .large
+    file.sortsByUse = true
+    file.profiles[1].app = "com.example.slides"
+    file.showAllHotkey = KeyCombo(keyCode: 0, modifiers: [.command, .control], key: "A")
     file.hideNewApps = true
     file.hideNewAppsAlways = true
     file.searchesNeverShown = true
@@ -78,6 +86,65 @@ func profileTests() {
     check(read?.layout.order == ["a"] && read?.layout.bar == [], "damaged lists keep what is valid")
     check(read?.hotkey == nil && read?.showRules == [] && read?.hideNewApps == false, "damaged options stay off")
     check(read?.iconStyle == .vane, "a custom icon without its image falls back")
+    let twice =
+        #"{"app":"Barvane","format":1,"layout":{},"profiles":[{"name":"A","layout":{},"when":"T"},{"name":"B","layout":{},"when":"T"}]}"#
+        .replacingOccurrences(of: "\"T\"", with: "\"\(ProfileTrigger.allCases[0].rawValue)\"")
+    let both = (try? SettingsFile(data: Data(twice.utf8)))?.profiles ?? []
+    check(both.map(\.trigger) == [ProfileTrigger.allCases[0], nil], "two profiles never share a trigger")
+
+    section("SettingsFile and Preferences: damaged values")
+    var random = SeededRandom(state: 20_261_224)
+    let strange: [Any] = [
+        NSNull(), -1, Int.max, Int.min, 1.5e300, true, "", "x", String(repeating: "é", count: 5000), [Any](),
+        [1, "a", NSNull()], [String: Any](), ["order": 3], ["a": ["b": ["c"]]], [["name": "", "layout": 1]],
+    ]
+    let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+    var settled = true
+    for _ in 0..<1500 {
+        let broken = damaged(root, strange, &random)
+        guard let bytes = try? JSONSerialization.data(withJSONObject: broken),
+            let first = try? SettingsFile(data: bytes)
+        else { continue }
+        // What was read can be written, and says the same when read again.
+        let again = (try? first.encoded()).flatMap { try? SettingsFile(data: $0) }
+        if again != first { settled = false }
+    }
+    check(settled, "1500 damaged files: refused, or read the same twice")
+    for _ in 0..<300 { _ = try? SettingsFile(data: Data(data.filter { _ in random.next() % 50 != 0 })) }
+    check(true, "300 files with missing bytes don't crash")
+    var counts = UseCounts(["a": Int.max, "b": Int.min])
+    counts.opened("a")
+    check(counts["a"] > 0 && counts["b"] == 0, "a damaged count can't overflow")
+    withTestDefaults { defaults, prefs in
+        defaults.set(Int.max, forKey: "iconPlaceGeneration")
+        prefs.iconGeneration += 1
+        check(prefs.iconGeneration > 0, "nor can the icon's number")
+    }
+}
+
+/// The same numbers in every run, so a failure can be repeated.
+private struct SeededRandom: RandomNumberGenerator {
+    var state: UInt64
+    mutating func next() -> UInt64 {
+        state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+        return state >> 16
+    }
+}
+
+/// Replaces some values, at any depth, with ones that don't belong there.
+private func damaged(_ value: Any, _ odd: [Any], _ random: inout SeededRandom, depth: Int = 0) -> Any {
+    if depth > 0, Int.random(in: 0..<8, using: &random) == 0 { return odd.randomElement(using: &random) ?? 0 }
+    if let map = value as? [String: Any] {
+        var next: [String: Any] = [:]
+        for key in map.keys.sorted() {
+            // These decide whether the file is read at all.
+            let keep = depth == 0 && ["app", "format"].contains(key)
+            next[key] = keep ? map[key] : map[key].map { damaged($0, odd, &random, depth: depth + 1) }
+        }
+        return next
+    }
+    if let list = value as? [Any] { return list.map { damaged($0, odd, &random, depth: depth + 1) } }
+    return value
 }
 
 @MainActor
@@ -281,4 +348,125 @@ func opensOnlyShownTests() {
         prefs.setOpensOnlyShown("a", version: nil)
         check(!prefs.opensOnlyShown("a", version: "1"), "and it can be forgotten")
     }
+}
+
+@MainActor
+func barOptionTests() {
+    section("Bar: icon sizes, low battery, the second shortcut")
+    for size in BarIconSize.allCases {
+        check(
+            PanelMetrics.barWidth(icons: 99, size: size) <= PanelMetrics.barWidth(icons: 99) + 1,
+            "\(size.rawValue): no wider than before")
+    }
+    check(PanelMetrics.barWidth(icons: 3, size: .large) > PanelMetrics.barWidth(icons: 3), "large icons take more room")
+    let rule = ShowRule(item: "a", condition: .lowBattery)
+    func shown(_ low: Bool) -> Set<String> {
+        ShowConditions(isOnBattery: true, isLowBattery: low)
+            .shown(hidden: ["a"], never: [], rules: [rule], showsOnExternalDisplay: false)
+    }
+    check(shown(true) == ["a"] && shown(false).isEmpty, "shown only while the battery is low")
+    withTestDefaults { defaults, prefs in
+        prefs.showRules = [rule]
+        check(Preferences(defaults: defaults).showRules == [rule], "the rule survives a relaunch")
+        let combo = KeyCombo(keyCode: 0, modifiers: [.command, .control], key: "A")
+        prefs.setHotkey(combo, for: .showAll)
+        check(prefs.hotkey == nil && prefs.hotkey(for: .showAll) == combo, "each shortcut is kept on its own")
+        defaults.set("huge", forKey: Preferences.Key.barIconSize)
+        check(prefs.barIconSize == .regular, "an unknown size falls back")
+    }
+}
+
+@MainActor
+func appProfileTests() {
+    section("Profile: in use while an app is open")
+    let layout = IconLayout(order: ["a", "b"], hidden: ["b"], never: [])
+    let profiles = [
+        Profile(name: "None", layout: layout), Profile(name: "Slides", layout: layout, app: "slides"),
+        Profile(name: "Video", layout: layout, app: "video"), Profile(name: "Bad", layout: layout, app: ""),
+    ].compactMap { $0 }
+    check(Profile.forApps(["mail"], in: profiles) == nil, "none of the apps is open")
+    check(Profile.forApps(["video", "mail"], in: profiles)?.name == "Video", "the one whose app is open")
+    check(Profile.forApps(["video", "slides"], in: profiles)?.name == "Slides", "both open: the first in the list")
+    check(profiles.last?.app == nil, "an app without an ID is none")
+    withTestDefaults { defaults, prefs in
+        prefs.profiles = profiles
+        let session = AppProfileSession(name: "Slides", before: layout, applied: layout)
+        prefs.appProfile = session
+        prefs.leftAppProfiles = ["Video"]
+        let next = Preferences(defaults: defaults)
+        check(next.profiles == profiles, "apps survive a relaunch")
+        check(next.appProfile == session && next.leftAppProfiles == ["Video"], "so does the way back")
+        prefs.appProfile = nil
+        prefs.leftAppProfiles = []
+        check(next.appProfile == nil && next.leftAppProfiles.isEmpty, "until it has been taken")
+        defaults.set(["name": "x"], forKey: Preferences.Key.appProfile)
+        check(prefs.appProfile == nil, "damaged: none")
+    }
+
+    section("UseCounts: most used first")
+    var uses = UseCounts(["a": 3, "b": -1, "": 4])
+    check(uses["a"] == 3 && uses["b"] == 0 && uses.counts.count == 1, "damaged counts are left out")
+    uses.opened("b")
+    check(uses["b"] == 1, "counts")
+    for _ in 0..<UseCounts.high { uses.opened("a") }
+    check(uses["a"] <= UseCounts.high && uses["a"] > uses["b"], "stays bounded, the order holds")
+}
+
+@MainActor
+func renamingTests() {
+    section("Profile: another name")
+    let layout = IconLayout(order: ["a"], hidden: [], never: [])
+    let profiles = [
+        Profile(name: "Work", layout: layout, trigger: .battery, app: "slides"), Profile(name: "Home", layout: layout),
+    ].compactMap { $0 }
+    let renamed = Profile.renaming("Work", to: " Office ", in: profiles)
+    check(renamed?.map(\.name) == ["Office", "Home"], "in its place")
+    check(renamed?.first?.trigger == .battery && renamed?.first?.app == "slides", "keeps when it is used")
+    check(Profile.renaming("Work", to: "WORK", in: profiles)?.first?.name == "WORK", "only the case changes")
+    check(Profile.renaming("Work", to: "home", in: profiles) == nil, "not the name of another")
+    check(Profile.renaming("Work", to: "  ", in: profiles) == nil, "not an empty one")
+    check(Profile.renaming("Gone", to: "x", in: profiles) == nil, "not one that is gone")
+
+    section("PanelSearch: names in another script by their sound")
+    let titles = ["聲音", "Звук", "音楽", "Sound"]
+    func names(_ query: String) -> [String] { PanelSearch.matches(query, in: titles).map { titles[$0] } }
+    check(names("sheng") == ["聲音"] && names("shengyin") == ["聲音"], "Chinese, with and without the space")
+    check(names("sy") == ["聲音"], "its initials")
+    check(
+        PanelSearch.matches("yinyue", in: ["聲音", "音樂", "音乐"]) == [1, 2], "characters with several readings, by word")
+    check(PanelSearch.matches("chongxin", in: ["重新整理"]) == [0], "another one")
+    check(PanelSearch.matches("myujikku", in: ["ミュージック"]) == [0], "Japanese")
+    check(names("zvu") == ["Звук"], "Russian")
+    check(names("聲") == ["聲音"], "typed as it is written")
+    check(names("so").first == "Sound", "a name written that way comes first")
+}
+
+@MainActor
+func appProfileSessionTests() {
+    section("AppProfileSession: the way back")
+    let all = ["a", "b", "c", "d"]
+    let own = IconLayout(order: all, hidden: ["b", "c"], never: ["c"])
+    let meeting = IconLayout(order: all, hidden: Set(all), never: ["c"])
+    let session = AppProfileSession(name: "Meeting", before: own, applied: meeting)
+    check(session.restored(now: meeting) == own, "nothing moved: exactly as before")
+    let shown = session.restored(now: IconLayout(order: all, hidden: ["a", "c", "d"], never: ["c"]))
+    check(shown.bar.isEmpty && shown.never == ["c"], "an icon the user showed meanwhile stays shown")
+    let away = session.restored(now: IconLayout(order: all, hidden: Set(all), never: ["c", "d"]))
+    check(away.never == ["c", "d"] && away.bar == ["b"], "one they hid for good stays hidden")
+    let late = AppProfileSession(
+        name: "Meeting", before: own, applied: IconLayout(order: all + ["e"], hidden: ["a"], never: []))
+    let hid = late.restored(now: IconLayout(order: all + ["e"], hidden: ["a", "e"], never: []))
+    check(hid.bar == ["b", "e"] && hid.never == ["c"], "also one that the groups from before don't know")
+    let new = session.restored(now: IconLayout(order: all + ["n"], hidden: Set(all + ["n"]), never: ["c"]))
+    check(new == own, "a new app's icon is left alone")
+    let only = AppProfileSession(
+        name: "Meeting", before: own, applied: IconLayout(order: all + ["y"], hidden: ["y"], never: []))
+    check(only.restored(now: only.applied).group(of: "y") == .shown, "one that only the profile hid shows again")
+    check(only.restored(now: only.applied).order.contains("y"), "and is known, so it is really switched on")
+    var desk = AppProfileSession(name: "Meeting", before: own, applied: meeting)
+    desk.goBack(to: IconLayout(order: ["a", "b"], hidden: ["a"], never: []))
+    check(
+        desk.before.bar == ["a"] && desk.before.never == ["c"], "another profile's turn: its groups, the rest as before"
+    )
+    check(Set(desk.before.order) == Set(all), "and every icon is still known")
 }

@@ -43,6 +43,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     /// Opening has just read everything itself.
     func windowDidBecomeKey(_ notification: Notification) {
         if let lastOpened, ContinuousClock.now - lastOpened < .seconds(1) { return }
+        controller.refreshLoginItem()
         controller.refreshItems()
     }
 

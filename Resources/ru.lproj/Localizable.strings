@@ -290,3 +290,17 @@
 "Set Up Barvane" = "Настройка Barvane";
 "Couldn’t install the update." = "Не удалось установить обновление";
 "Check for Updates…" = "Проверить обновления…";
+"Shortcut to show or hide all icons" = "Сочетание клавиш для показа или скрытия всех значков";
+"Works in any app. Click the box, then press the keys." = "Работает в любом приложении. Нажмите на поле, затем нажмите клавиши.";
+"Icon size in the bar" = "Размер значков в полосе";
+"Small" = "Маленький";
+"Medium" = "Средний";
+"Large" = "Большой";
+"With 20% battery or less" = "При заряде 20 % или меньше";
+"Show the most used icons first in the bar" = "Показывать в полосе сначала самые используемые значки";
+"Option-click" = "Щелчок с клавишей Option";
+"Show all icons, or hide them again" = "Показать все значки или снова скрыть";
+"Rename…" = "Переименовать…";
+"Rename" = "Переименовать";
+"New name for “%@”" = "Новое имя для «%@»";
+"This name is empty or belongs to another profile." = "Имя пустое или принадлежит другому профилю.";

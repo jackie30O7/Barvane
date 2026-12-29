@@ -13,20 +13,20 @@ Barvane is a menu bar manager for macOS 27. It sorts app and system icons into t
 - Drag apps between the three groups in the settings window
 - Hide macOS's own icons as well, such as Wi-Fi, Battery, Bluetooth, Sound and Spotlight
 - Show the bar's icons in the menu bar while an external display is connected (optional)
-- Show a hidden icon while the Mac runs on battery or while a chosen app is open (optional)
+- Show a hidden icon on battery power, once the battery is low, or while a chosen app is open (optional)
 - Open an icon's menu from the bar
 - Type to search the bar, and press Return to open the result; optionally the search also finds always hidden icons
-- Press ⌘1 to ⌘9 to open one of the first nine icons in the bar
+- Press ⌘1 to ⌘9 to open one of the first nine icons in the bar; hold ⌘ to see the numbers
 - Choose which group the icons of newly installed apps go to
 - Barvane's own icon stays next to Control Center, so macOS does not fold it away
-- Save arrangements as profiles and switch between them, by hand or automatically when a display or the power adapter is connected or removed
-- Show app names in the bar (optional)
+- Save arrangements as profiles and switch between them, by hand or automatically: when a display or the power adapter is connected or removed, or while a chosen app is open
+- Choose the size of the icons in the bar, and show app names under them (optional)
 - Hide the icons again 30 seconds after **Show All Icons** (optional)
 - Open the bar by resting the pointer on the Barvane icon (optional)
 - Choose another look for the Barvane icon, or use your own image
 - Export and import all settings as a file
 - Control Barvane from Shortcuts, scripts and launchers with `barvane://` links
-- Optional global keyboard shortcut
+- Optional global keyboard shortcuts to open the bar and to show or hide all icons
 - Localized in 20 languages, following the macOS language
 
 Barvane does not record the screen. It connects to the network only to look for and download new versions from GitHub: when you click **Check for Updates…**, or once a day if you turn that on. Opening at login and hiding new apps are off by default.
@@ -70,6 +70,7 @@ A window lists them on first launch and asks for each in turn. Open it again fro
 
 - Click the Barvane icon to show the bar.
 - Right-click the icon and choose **Settings…** to sort apps into groups.
+- Option-click the icon to show all icons, or hide them again.
 - Quit Barvane to bring every hidden icon back.
 
 ### Links
