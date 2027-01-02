@@ -1273,6 +1273,14 @@ final class ShelfController {
         NSWorkspace.shared.runningApplications.filter { $0.activationPolicy != .prohibited }
     }
 
+    /// Those whose bundle ID is wanted. The policy comes last: it costs a request to macOS for
+    /// each app, and only a few of some 150 are wanted.
+    private static func statusCapableApps(where isWanted: (String) -> Bool) -> [NSRunningApplication] {
+        NSWorkspace.shared.runningApplications.filter { app in
+            app.bundleIdentifier.map(isWanted) == true && app.activationPolicy != .prohibited
+        }
+    }
+
     /// Other Barvane processes running now (a second copy, a build being tried out).
     private var otherCopies: [NSRunningApplication] {
         let own = ProcessInfo.processInfo.processIdentifier
@@ -1322,7 +1330,10 @@ final class ShelfController {
     var hasSwitchesLeftOff: Bool { switches.hasSwitchesOff }
 
     /// Hidden, running apps still waiting for MenuBarAgent to list them.
-    private var unlistedRunning: Set<String> { unlisted.intersection(runningBundleIDs) }
+    private var unlistedRunning: Set<String> {
+        guard !unlisted.isEmpty else { return [] }
+        return Set(Self.statusCapableApps(where: unlisted.contains).compactMap(\.bundleIdentifier))
+    }
 
     /// Brings the list in line with what Barvane wants now, with at most one
     /// write (see `MenuBarSwitches.apply`). Level-triggered: it works from the current
@@ -1376,7 +1387,7 @@ final class ShelfController {
         updateListWatch()
         // A hidden app that runs but isn't listed (at launch, or just hidden) gets the same
         // rechecks as one that just started, so a long wait is reported too.
-        if wantsHiding, !newlyUnlisted.isEmpty, !newlyUnlisted.isDisjoint(with: runningBundleIDs) {
+        if wantsHiding, !newlyUnlisted.isEmpty, !Self.statusCapableApps(where: newlyUnlisted.contains).isEmpty {
             switchKeeper.trigger(.appLaunched)
         }
         return !outcome.failed
@@ -1920,11 +1931,9 @@ final class ShelfController {
     func iconEdges() async -> (own: CGFloat?, others: [CGFloat]) {
         guard isTrusted else { return (nil, []) }
         let own = ProcessInfo.processInfo.processIdentifier
-        let others = Self.statusCapableApps().compactMap { app -> pid_t? in
-            guard let id = app.bundleIdentifier, id != ownID, !Allowlist.isAppleProcess(id), !hidden.contains(id)
-            else { return nil }
-            return app.processIdentifier
-        }
+        let others = Self.statusCapableApps { id in
+            id != ownID && !Allowlist.isAppleProcess(id) && !hidden.contains(id)
+        }.map(\.processIdentifier)
         return await withCheckedContinuation { done in
             scanQueue.async {
                 let ownEdge = MenuBarScanner.leftEdges(pid: own).first
@@ -1968,9 +1977,8 @@ final class ShelfController {
             autoHideCandidates.removeAll()
             return
         }
-        let apps = Self.statusCapableApps().compactMap { app -> (pid: pid_t, bundleID: String)? in
-            guard let id = app.bundleIdentifier, candidates.contains(id) else { return nil }
-            return (app.processIdentifier, id)
+        let apps = Self.statusCapableApps(where: candidates.contains).compactMap { app in
+            app.bundleIdentifier.map { (pid: app.processIdentifier, bundleID: $0) }
         }
         scanQueue.async { [weak self] in
             let scan = MenuBarScanner.scan(apps)
@@ -2342,18 +2350,12 @@ final class ShelfController {
         }
         var listed = Set(items.map(\.bundleID))
         let scanned = listed
-        let candidates = Self.statusCapableApps()
-        let unscanned =
-            candidates
-            .filter { app in
-                app.bundleIdentifier.map {
-                    isWanted($0)
-                        && Allowlist.needsUnscannedEntry(
-                            bundleID: $0, scanned: scanned, hidden: hidden, iconless: iconless, ownBundleID: ownID,
-                            rows: rows)
-                } ?? false
-            }
-            .sorted { $0.processIdentifier < $1.processIdentifier }
+        let unscanned = Self.statusCapableApps { id in
+            isWanted(id)
+                && Allowlist.needsUnscannedEntry(
+                    bundleID: id, scanned: scanned, hidden: hidden, iconless: iconless, ownBundleID: ownID,
+                    rows: rows)
+        }.sorted { $0.processIdentifier < $1.processIdentifier }
         for (offset, app) in unscanned.enumerated() {
             guard let bundleID = app.bundleIdentifier, listed.insert(bundleID).inserted else { continue }
             let named = AppEntry(app, bundleID: bundleID)
