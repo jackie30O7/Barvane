@@ -52,4 +52,8 @@ Sleep, restart and a crash can't be scripted safely, so check them by hand:
 4. Switch to another user and back. `report 5` shows `reconcile.done trigger=sessionActivated`.
 5. Force quit Barvane in Activity Monitor. Hidden icons stay hidden. Open Barvane while holding Option: every icon comes back, and `defaults read app.barvane switchedOffEntries` is empty or lists only `gone` records (entries macOS no longer lists) and `released` ones (switched back on, until their icons are seen).
 
-For the full log, see the `log show` command in [AGENTS.md](../AGENTS.md#gotchas).
+For the full log of the last 30 minutes:
+
+```bash
+/usr/bin/log show --last 30m --info --style compact --predicate 'subsystem == "app.barvane" AND process == "Barvane"'
+```
